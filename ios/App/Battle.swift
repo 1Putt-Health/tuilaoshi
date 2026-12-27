@@ -1,5 +1,6 @@
 import AVKit
 import SwiftUI
+import UIKit
 
 /// A battle, as the engine's battle calls report it (mobile/battle.go): on
 /// the road, or the Inner Demon or a nightmare at camp.
@@ -252,5 +253,18 @@ struct HPBar: View {
         .accessibilityLabel("\(label): \(hp) of \(maxHP) HP")
         .accessibilityValue("\(hp)")
         .accessibilityIdentifier(id)
+    }
+}
+
+extension Battle {
+    /// The foe as painted. Against the White Bone Demon it is the disguise
+    /// she wears now (portrait-白骨精-老妇人, portrait-白骨精-老公公) where that
+    /// has its own painting; the village girl is her own portrait, and the
+    /// last disguise stays up once she is beaten.
+    var painted: Fighter {
+        guard let bg = baigu, !bg.disguises.isEmpty, let p = foe.portrait else { return foe }
+        let name = "\(p)-\(bg.disguises[min(max(bg.now, 0), bg.disguises.count - 1)].name)"
+        guard UIImage(named: name) != nil else { return foe }
+        return Fighter(name: foe.name, english: foe.english, rank: foe.rank, portrait: name, hp: foe.hp, maxHP: foe.maxHP)
     }
 }
