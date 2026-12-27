@@ -77,7 +77,7 @@ final class StudyScreensUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 60))
         if dark {
-            XCUIDevice.shared.appearance = .dark // once it runs: set before, it didn't take
+            XCUIDevice.shared.appearance = .dark // set before the launch, it did not take
             save(app, "study-dark-camp")
         }
         for id in ["door.study", "mode.\(mode)"] {
