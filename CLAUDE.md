@@ -1,5 +1,7 @@
 # Mandarin Reactivation Wiki — Schema
 
+The game's words (HSK, the pilgrims, stages, battles, camp) are defined in CONTEXT.md: use them in code, issues and PRs.
+
 ## Learner Profile
 
 - **Background**: 4 years university Mandarin (reading, writing, speaking, listening)
