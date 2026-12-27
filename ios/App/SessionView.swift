@@ -46,7 +46,7 @@ struct SessionView: View {
                     if let card = session.card {
                         VStack(spacing: 8) {
                             if let note = session.saveNote {
-                                Text(note).font(.footnote).foregroundStyle(Theme.cinnabar).multilineTextAlignment(.center)
+                                Text(note).font(.footnote).foregroundStyle(Theme.deepCinnabar).multilineTextAlignment(.center)
                             }
                             controls(card)
                         }
@@ -60,7 +60,10 @@ struct SessionView: View {
         .environment(\.colorScheme, .light) // the mist and the paintings are light
         .navigationTitle(session.mode.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        // A pale bar, not a hidden one: iOS keeps to the light scheme, and so
+        // to dark words, only on a bar that shows.
+        .toolbarBackground(Theme.mist.opacity(0.7), for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
         .sensoryFeedback(.selection, trigger: session.index)
         .task { await session.load() }
@@ -112,7 +115,7 @@ struct SessionView: View {
             switch session.mode.asking(card) {
             case .review, .recognition, .random:
                 if card.new == true && !session.revealed {
-                    Text("New word").font(.caption.bold()).foregroundStyle(Theme.jade).accessibilityIdentifier("card.new")
+                    Text("New word").font(.caption.bold()).foregroundStyle(Theme.deepJade).accessibilityIdentifier("card.new")
                 }
                 word(card.chinese, size: 80)
                 if card.new == true && !session.revealed { Pinyin.coloured(card.pinyin).font(.title2.italic()) }
@@ -129,7 +132,7 @@ struct SessionView: View {
                     .disabled(session.revealed)
                 if session.revealed {
                     Label(session.typedRight ? "Exactly right" : "Not quite", systemImage: session.typedRight ? "checkmark.circle" : "xmark.circle")
-                        .foregroundStyle(session.typedRight ? Theme.jade : Theme.cinnabar)
+                        .foregroundStyle(session.typedRight ? Theme.deepJade : Theme.deepCinnabar)
                     if !session.typedRight { askClaude }
                     answer(card, showChinese: true)
                 }
@@ -160,7 +163,7 @@ struct SessionView: View {
         if let grade = session.claudeGrade {
             VStack(spacing: 4) {
                 Label(grade.correct ? "Claude: that works" : "Claude: not quite", systemImage: "sparkles")
-                    .foregroundStyle(grade.correct ? Theme.jade : Theme.cinnabar)
+                    .foregroundStyle(grade.correct ? Theme.deepJade : Theme.deepCinnabar)
                 Text(grade.feedback).font(.callout).multilineTextAlignment(.center)
                 Text("Claude suggests \(Self.ratings[min(max(grade.rating, 0), 3)]).").font(.caption).foregroundStyle(Theme.soft)
             }
@@ -178,7 +181,7 @@ struct SessionView: View {
                 .font(.caption).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
         }
         if let note = session.claudeNote {
-            Text(note).font(.caption).foregroundStyle(Theme.cinnabar).multilineTextAlignment(.center)
+            Text(note).font(.caption).foregroundStyle(Theme.deepCinnabar).multilineTextAlignment(.center)
         }
     }
 
@@ -260,7 +263,7 @@ struct SessionView: View {
                  ? "No cards are due for this mode right now."
                  : "\(right) of \(session.answers.count) remembered. "
                     + (!session.unsaved ? "They're saved, and camp is updated." : "Each answer is saved."))
-            if let note = session.saveNote { Text(note).foregroundStyle(Theme.cinnabar) }
+            if let note = session.saveNote { Text(note).foregroundStyle(Theme.deepCinnabar) }
             if session.saveNote != nil, session.unsaved {
                 Button("Try again") { Task { await session.finish() } }
                     .buttonStyle(WideButton())
