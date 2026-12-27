@@ -27,8 +27,9 @@ struct SessionView: View {
                     // below it: Hard and Easy have no swipe (#893).
                     GeometryReader { geo in
                         // The painting's share; a set one, so the word stays
-                        // where it is when the answer shows.
-                        let gap = typing || typeSize.isAccessibilitySize ? 16 : geo.size.height * 0.36
+                        // where it is when the answer shows. A typed card
+                        // needs the room, for the keyboard and then the answer.
+                        let gap = typing || typedAnswer || typeSize.isAccessibilitySize ? 16 : geo.size.height * 0.36
                         ScrollView {
                             panel
                                 .frame(minHeight: max(0, geo.size.height - gap), alignment: .top)
@@ -61,8 +62,12 @@ struct SessionView: View {
         .navigationTitle(session.mode.title)
         .navigationBarTitleDisplayMode(.inline)
         // A pale bar, not a hidden one: iOS keeps to the light scheme, and so
-        // to dark words, only on a bar that shows.
-        .toolbarBackground(Theme.mist.opacity(0.7), for: .navigationBar)
+        // to dark words, only on a bar that shows. It fades, or its edge
+        // would cut a dark painting.
+        .toolbarBackground(
+            LinearGradient(stops: [.init(color: Theme.mist.opacity(0.8), location: 0.65), .init(color: Theme.mist.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom),
+            for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
         .sensoryFeedback(.selection, trigger: session.index)
@@ -75,6 +80,12 @@ struct SessionView: View {
             ShadowView(line: card.sentence ?? card.chinese, pinyin: card.sentence == nil ? card.pinyin : "")
         }
         .onDisappear { Task { await session.finish() } }
+    }
+
+    /// A typed card with its answer showing.
+    private var typedAnswer: Bool {
+        guard session.revealed, let card = session.card else { return false }
+        return session.mode.asking(card) == .production
     }
 
     /// The card, or the session's end, on mist that fades into the painting.
@@ -118,10 +129,10 @@ struct SessionView: View {
                     Text("New word").font(.caption.bold()).foregroundStyle(Theme.deepJade).accessibilityIdentifier("card.new")
                 }
                 word(card.chinese, size: 80)
-                if card.new == true && !session.revealed { Pinyin.coloured(card.pinyin).font(.title2.italic()) }
+                if card.new == true && !session.revealed { Pinyin.coloured(card.pinyin, onMist: true).font(.title2.italic()) }
                 if session.revealed { answer(card, showChinese: false) }
             case .production:
-                Text(card.english).font(.title2).multilineTextAlignment(.center)
+                Text(card.english).font(.title2).multilineTextAlignment(.center).accessibilityIdentifier("card.prompt")
                 TextField("Type the Chinese", text: $session.typed)
                     .font(.title)
                     .multilineTextAlignment(.center)
@@ -195,7 +206,7 @@ struct SessionView: View {
     private func answer(_ card: Card, showChinese: Bool) -> some View {
         VStack(spacing: 6) {
             if showChinese { word(card.chinese, size: 56) }
-            Pinyin.coloured(card.pinyin).font(.title2.italic())
+            Pinyin.coloured(card.pinyin, onMist: true).font(.title2.italic())
             Text(card.english).font(.title3).multilineTextAlignment(.center)
             if let ex = card.examples?.first, session.mode.asking(card) != .sentence {
                 Text(ex.hasPrefix("- ") ? String(ex.dropFirst(2)) : ex).font(.callout).foregroundStyle(Theme.soft).multilineTextAlignment(.center)

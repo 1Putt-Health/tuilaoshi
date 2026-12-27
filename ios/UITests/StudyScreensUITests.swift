@@ -32,6 +32,7 @@ final class StudyScreensUITests: XCTestCase {
         save(app, "study-typing")
         field.typeText("书\n")
         XCTAssertTrue(app.buttons["Good"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["card.prompt"].isHittable, "the prompt stays in view with the answer")
         save(app, "study-typed")
     }
 
