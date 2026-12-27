@@ -51,8 +51,8 @@ Never `make ios` (sound, shared simulator). Never `--no-verify`.
 
 - `git fetch origin && git merge origin/master` (or rebase a private branch),
   then the checks again.
-- `git status` clean: no ios/*.xcodeproj, ios/build, wiki/progress.db,
-  wiki/private, .env (the repo is public).
+- `make check` fails if a private or generated file is tracked, a key is
+  committed, or a catalogue picture isn't shrunk (internal/reporules).
 - Branch from origin/master; PR to master; merge commits only (`merge-stack`).
 - PR body: what changed, how it was checked (commands and results), the
   screenshot for UI work, `Refs #N` / `Fixes #N`, and end with

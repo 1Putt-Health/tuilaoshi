@@ -13,7 +13,8 @@ facade, then Swift.
 - Find the rules inside `internal/ui/<pkg>` (Bubble Tea models mix rules with
   rendering). Move the rules to a UI-free `internal/<pkg>` (examples:
   `internal/town`, `internal/fight`, `internal/road`, `internal/camp`,
-  `internal/forge`, `internal/collection`). No lipgloss/bubbletea imports there.
+  `internal/forge`, `internal/collection`). `make lint` (depguard) fails
+  on a Bubble Tea, lipgloss or internal/ui import there.
 - Make the Mac UI call the new package. **Mac golden tests must not change**:
   `go test ./internal/ui/...` passes without `UPDATE_GOLDEN` (see the `golden`
   skill). A golden diff here means the move changed behaviour; fix the move.
