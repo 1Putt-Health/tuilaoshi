@@ -58,7 +58,7 @@ struct SessionView: View {
             }
         }
         .foregroundStyle(Theme.ink)
-        .environment(\.colorScheme, .light) // the mist and the paintings are light
+        .preferredColorScheme(.light) // the mist and the paintings are light
         .navigationTitle(session.mode.title)
         .navigationBarTitleDisplayMode(.inline)
         // Shown but all but clear: iOS keeps to the light scheme, and so to

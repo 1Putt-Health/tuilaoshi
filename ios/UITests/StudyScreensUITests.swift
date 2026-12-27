@@ -37,8 +37,7 @@ final class StudyScreensUITests: XCTestCase {
     }
 
     func testDarkModeStaysReadable() throws {
-        XCUIDevice.shared.appearance = .dark
-        let app = study("production")
+        let app = study("production", dark: true)
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10))
         save(app, "study-dark")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -71,12 +70,16 @@ final class StudyScreensUITests: XCTestCase {
     }
 
     /// Study in one mode on a fresh install, silent.
-    private func study(_ mode: String, _ arguments: [String] = []) -> XCUIApplication {
+    private func study(_ mode: String, _ arguments: [String] = [], dark: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-fresh-progress", "-quiet"] + arguments
         app.launch()
         XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 60))
+        if dark {
+            XCUIDevice.shared.appearance = .dark // once it runs: set before, it didn't take
+            save(app, "study-dark-camp")
+        }
         for id in ["door.study", "mode.\(mode)"] {
             let button = app.buttons[id]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "\(id) should exist")
