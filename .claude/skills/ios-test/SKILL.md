@@ -1,9 +1,17 @@
 ---
 name: ios-test
-description: Use when running the iPhone app's tests (ios/Tests unit tests, ios/UITests UI tests) or taking a simulator screenshot, in this repo. Runs them on a private simulator with scripts/sim-test.sh so parallel agents never kill each other's apps, and covers time-zone pinning and launch arguments.
+description: Use when the iPhone app's tests (ios/Tests unit tests, ios/UITests UI tests) or a simulator screenshot are needed in this repo. Never on the MacBook: CI runs them. Covers reading CI's results, and scripts/sim-test.sh (private simulator, time zones, launch arguments) where a simulator is allowed.
 ---
 
 # iOS tests on a private simulator
+
+**Not on the MacBook (mbpro).** No `xcodebuild test`, `scripts/sim-test.sh`,
+`make ios-test` or booted simulator there: they push the load past 600 and
+Clint can't use the Mac (2026-12-24). Push instead: the iOS workflow builds
+Debug and Release, runs `TuiLaoShiTests` and `ChapterUITests` on an iPhone SE
+and an iPhone 17 Pro, and keeps their screenshots. Read them with
+`gh pr checks <N>` and `gh run download <run-id>`. Everything below is for a
+machine where a simulator is allowed.
 
 Always `scripts/sim-test.sh`. Never `make ios` (it opens the app with sound on
 the shared "iPhone 17 Pro") and avoid `make ios-test` (shared simulator by name).

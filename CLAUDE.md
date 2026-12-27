@@ -1,5 +1,7 @@
 # Mandarin Reactivation Wiki — Schema
 
+The game's words (HSK, the pilgrims, stages, battles, camp) are defined in CONTEXT.md: use them in code, issues and PRs.
+
 ## Learner Profile
 
 - **Background**: 4 years university Mandarin (reading, writing, speaking, listening)
@@ -26,6 +28,8 @@ mandarin-wiki/
 │   └── reference/     # quick-reference pages (measure words, particles, etc.)
 └── .gitignore
 ```
+
+wiki/ holds about 6,000 content pages (5,800 of them in wiki/characters): learning data, not code. Leave it out when searching for code: `rg PATTERN --glob '!wiki/**'`.
 
 ## Page Conventions
 

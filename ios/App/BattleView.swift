@@ -143,7 +143,9 @@ struct BattleView: View {
             secondsLeft = b.question?.seconds ?? 0
             scene.burn(secondsLeft > 0 ? 1 : nil)
         }
-        scene.show(b.foe, key: "\(b.fight) \(b.foe.name)", boss: b.boss)
+        // A new disguise of the White Bone Demon comes in as a new foe would.
+        let foe = b.painted
+        scene.show(foe, key: "\(b.fight) \(b.foe.name) \(foe.portrait ?? "")", boss: b.boss)
         if b.boss, !shownEntrance {
             shownEntrance = true
             clip = CutScene.url(b.foe.name, "entrance")

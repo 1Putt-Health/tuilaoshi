@@ -24,11 +24,15 @@ import (
 type Grader = camp.Grader
 
 type gradeMsg struct {
-	text     string // the entry that was graded
+	call     int             // the sending it answers
+	entry    wiki.DiaryEntry // what was sent: its text, date and day
 	score    int
 	feedback string
 	err      error
 }
+
+// ReplyTo makes the grade a ui.Reply: it reaches a diary that was left.
+func (gradeMsg) ReplyTo() ui.View { return ui.ViewDiary }
 
 // Model is the travel diary screen.
 type Model struct {
@@ -42,6 +46,7 @@ type Model struct {
 	day      int  // the day on the trail
 	written  bool // today's entry is in the diary
 	grading  bool
+	calls    int // entries sent, to tell whose a grade is
 	feedback string
 	passed   int              // the grade of the entry written on this visit, 0 until it passes
 	unsaved  *wiki.DiaryEntry // graded and passing, but not saved yet: enter tries again
@@ -78,10 +83,18 @@ func (m Model) Typing() bool { return !m.written }
 // Composing reports whether a pinyin is being turned into characters.
 func (m Model) Composing() bool { return m.input.Composing() }
 
+// NewJourney forgets an entry sent in the journey played before: its grade
+// isn't for this one's diary.
+func (m Model) NewJourney() Model {
+	m.calls++
+	m.grading = false
+	return m
+}
+
 // Refresh reloads the diary and the day on the trail, and opens today's
-// entry when it isn't written yet.
+// entry when it isn't written yet. An entry being read stays as it was sent.
 func (m Model) Refresh() (Model, tea.Cmd) {
-	m.note, m.feedback, m.passed, m.grading = "", "", 0, false
+	m.note, m.feedback, m.passed = "", "", 0
 	if m.unsaved != nil && m.unsaved.Date != m.now().Format("2006-01-02") {
 		m.unsaved = nil // a day old: write today's
 	}
@@ -98,11 +111,13 @@ func (m Model) Refresh() (Model, tea.Cmd) {
 		m.input.Blur()
 		return m, nil
 	}
-	m.input.Reset()
-	m.input.SetMode(ui.AnswerMode()) // as Settings → Typing has it now
-	if m.unsaved != nil {
-		m.input.SetValue(m.unsaved.Text)
-		m.feedback, m.note = m.unsaved.Feedback, unsavedNote
+	if !m.grading {
+		m.input.Reset()
+		m.input.SetMode(ui.AnswerMode()) // as Settings → Typing has it now
+		if m.unsaved != nil {
+			m.input.SetValue(m.unsaved.Text)
+			m.feedback, m.note = m.unsaved.Feedback, unsavedNote
+		}
 	}
 	return m, m.input.Focus()
 }
@@ -134,6 +149,8 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.keep(*m.unsaved), nil
 	case k.Type == tea.KeyEnter && !m.input.Composing():
 		return m.submit()
+	case m.grading:
+		return m, nil // what is being read can't change
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(k)
@@ -151,10 +168,12 @@ func (m Model) submit() (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.grading, m.feedback, m.note = true, "", ""
-	grader, prompt := m.grader, camp.DiaryTask(m.day)
+	m.calls++
+	grader, prompt, call := m.grader, camp.DiaryTask(m.day), m.calls
+	e := wiki.DiaryEntry{Date: m.now().Format("2006-01-02"), Day: m.day, Text: text}
 	return m, func() tea.Msg {
 		score, fb, err := grader(context.Background(), prompt, camp.DiaryCriteria, text)
-		return gradeMsg{text, score, fb, err}
+		return gradeMsg{call, e, score, fb, err}
 	}
 }
 
@@ -162,7 +181,7 @@ func (m Model) submit() (Model, tea.Cmd) {
 // doesn't pass stays open to revise. A grade that comes back once today's
 // entry is kept (sent again after leaving and reopening the diary) is dropped.
 func (m Model) onGrade(msg gradeMsg) Model {
-	if m.written {
+	if msg.call != m.calls || m.written {
 		return m
 	}
 	m.grading = false
@@ -174,7 +193,8 @@ func (m Model) onGrade(msg gradeMsg) Model {
 	if msg.score == 0 {
 		return m
 	}
-	e := wiki.DiaryEntry{Date: m.now().Format("2006-01-02"), Day: m.day, Text: msg.text, Score: msg.score, Feedback: msg.feedback}
+	e := msg.entry // kept with the date it was sent on
+	e.Score, e.Feedback = msg.score, msg.feedback
 	return m.keep(e)
 }
 
@@ -189,9 +209,13 @@ func (m Model) keep(e wiki.DiaryEntry) Model {
 		return m
 	}
 	m.entries = append(m.entries, e)
-	m.written, m.passed, m.unsaved, m.saveErr, m.note = true, e.Score, nil, nil, ""
+	m.passed, m.unsaved, m.saveErr, m.note = e.Score, nil, nil, ""
 	m.feedback = e.Feedback
-	m.input.Blur()
+	m.input.Reset()
+	// An entry sent before midnight is yesterday's: today's is still to write.
+	if m.written = e.Date == m.now().Format("2006-01-02"); m.written {
+		m.input.Blur()
+	}
 	return m
 }
 

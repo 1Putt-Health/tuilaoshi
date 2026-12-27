@@ -13,7 +13,7 @@ want less output, redirect to a file and check `$?`.
 |---|---|
 | anything Go (cmd, internal, mobile) | `make check && make lint` |
 | mobile/ or internal/ used by mobile | + `make ios-core` |
-| ios/ or mobile/ | + `scripts/sim-test.sh` (full suite) |
+| ios/ or mobile/ | + push, then `gh pr checks`: CI builds Debug and Release and runs the unit tests and Chapter 1 UI tests |
 | web/ | + `cd web && npm ci && npm test && npm run lint && npm run build` |
 | internal/ui goldens | + read the golden diff (`golden` skill) |
 
@@ -34,11 +34,10 @@ EOF
 )"
 ```
 
-iOS too:
-
-```bash
-make check && make lint && make ios-core && scripts/sim-test.sh --no-core && git commit ...
-```
+iOS: no `xcodebuild test`, `scripts/sim-test.sh` or simulator on the MacBook
+(Clint, 2026-12-24: they push the load past 600 and the Mac is unusable).
+Commit on the Go checks, push, and let CI test it; its screenshots are the
+run's artifacts.
 
 Web too (in a subshell so the cwd comes back):
 
@@ -52,8 +51,8 @@ Never `make ios` (sound, shared simulator). Never `--no-verify`.
 
 - `git fetch origin && git merge origin/master` (or rebase a private branch),
   then the checks again.
-- `git status` clean: no ios/*.xcodeproj, ios/build, wiki/progress.db,
-  wiki/private, .env (the repo is public).
+- `make check` fails if a private or generated file is tracked, a key is
+  committed, or a catalogue picture isn't shrunk (internal/reporules).
 - Branch from origin/master; PR to master; merge commits only (`merge-stack`).
 - PR body: what changed, how it was checked (commands and results), the
   screenshot for UI work, `Refs #N` / `Fixes #N`, and end with

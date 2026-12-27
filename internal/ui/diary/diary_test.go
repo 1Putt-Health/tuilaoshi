@@ -86,6 +86,8 @@ func TestWithoutClaudeTheDiarySaysWhy(t *testing.T) {
 	}
 }
 
+const entry = "今天我们走了很远的路。"
+
 // send types an entry and presses enter, returning the grader's call unrun.
 func send(t *testing.T, m Model, text string) (Model, tea.Cmd) {
 	t.Helper()
@@ -95,6 +97,60 @@ func send(t *testing.T, m Model, text string) (Model, tea.Cmd) {
 		t.Fatal("enter didn't send the entry")
 	}
 	return m, cmd
+}
+
+func kept(t *testing.T, m Model) string {
+	t.Helper()
+	entries, err := m.store.Diary()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries %+v %v", entries, err)
+	}
+	return entries[0].Date + " " + entries[0].Text
+}
+
+// sent is a diary whose entry is with Claude, its grade in the command.
+func sent(t *testing.T) (Model, tea.Cmd) {
+	t.Helper()
+	return send(t, diaryWith(t, 2), entry)
+}
+
+func TestAnEntryIsKeptAsItWasGraded(t *testing.T) {
+	today := day.Format("2006-01-02")
+	t.Run("the diary left and opened again", func(t *testing.T) {
+		m, grade := sent(t)
+		m, _ = m.Refresh()
+		if m.input.Value() != entry || !m.grading {
+			t.Errorf("the entry being read is gone: %q", m.input.Value())
+		}
+		if m, _ = m.Update(grade()); kept(t, m) != today+" "+entry {
+			t.Errorf("kept %q", kept(t, m))
+		}
+	})
+	t.Run("typing on", func(t *testing.T) {
+		m, grade := sent(t)
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		if m.input.Value() != entry {
+			t.Errorf("changed while being read: %q", m.input.Value())
+		}
+		m.input.SetValue("别的。")
+		if m, _ = m.Update(grade()); kept(t, m) != today+" "+entry {
+			t.Errorf("kept %q", kept(t, m))
+		}
+	})
+	t.Run("past midnight", func(t *testing.T) {
+		m, grade := sent(t)
+		m.now = func() time.Time { return day.AddDate(0, 0, 1) }
+		if m, _ = m.Update(grade()); kept(t, m) != today+" "+entry || m.written || m.input.Value() != "" {
+			t.Errorf("kept %q, today's written %v, box %q", kept(t, m), m.written, m.input.Value())
+		}
+	})
+	t.Run("another journey", func(t *testing.T) {
+		m, grade := sent(t)
+		m, _ = m.NewJourney().Update(grade())
+		if entries, err := m.store.Diary(); err != nil || len(entries) != 0 {
+			t.Errorf("kept in another journey's diary: %+v %v", entries, err)
+		}
+	})
 }
 
 // The entry kept is the one the master read, not what the box holds when
@@ -109,13 +165,17 @@ func TestTheDiaryKeepsTheTextThatWasGraded(t *testing.T) {
 }
 
 // A grade that comes back after the diary was left and opened again keeps
-// the entry it graded, once, even when the entry was sent again.
+// the entry it graded, once: the entry can't be sent again while it is read.
 func TestALateGradeKeepsItsEntryOnce(t *testing.T) {
 	m, first := send(t, diaryWith(t, 2), "今天走了很远。")
 	m, _ = m.Refresh()
-	m, second := send(t, m, "今天下雨了。")
-	m, _ = m.Update(first())
-	m, _ = m.Update(second())
+	m.input.SetValue("今天下雨了。")
+	if _, again := m.Update(tea.KeyMsg{Type: tea.KeyEnter}); again != nil {
+		t.Fatal("sent again while the first entry was being read")
+	}
+	grade := first()
+	m, _ = m.Update(grade)
+	m, _ = m.Update(grade)
 	entries, err := m.store.Diary()
 	if err != nil {
 		t.Fatal(err)
