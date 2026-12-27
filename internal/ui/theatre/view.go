@@ -23,8 +23,11 @@ func (m Model) View() string {
 	default:
 		b.WriteString(m.listView())
 	}
+	if m.saveErr != nil {
+		b.WriteString("\n" + ui.ErrorStyle.Render("  Could not save: "+m.saveErr.Error()))
+	}
 	if m.note != "" {
-		b.WriteString("\n" + ui.WarningStyle.Render("  "+m.note))
+		b.WriteString("\n" + ui.WarningStyle.Render(ui.WrapIndent(m.note, m.width)))
 	}
 	return b.String()
 }
@@ -35,7 +38,7 @@ func (m Model) listView() string {
 	b.WriteString(ui.MutedStyle.Render("  Your own episodes, each opening at its point on the road.") + "\n\n")
 	b.WriteString(ui.LoadError(m.loadErr))
 	if len(m.eps) == 0 {
-		b.WriteString(ui.MutedStyle.Render("  No episodes yet. Put an episode's subtitles (and its mp3) in a folder under wiki/private/episodes.") + "\n")
+		b.WriteString(ui.MutedStyle.Render(ui.WrapIndent("No episodes yet. Put an episode's subtitles (and its mp3) in a folder under wiki/private/episodes.", m.width)) + "\n")
 	}
 	for i, e := range m.eps {
 		status := ui.MutedStyle.Render(fmt.Sprintf("opens at tribulation %d", e.Stage))
@@ -66,7 +69,8 @@ func (m Model) episodeView() string {
 	for _, w := range words[:min(8, len(words))] {
 		some = append(some, w.Chinese)
 	}
-	fmt.Fprintf(&b, "  %s\n", ui.MutedStyle.Render(fmt.Sprintf("%d lines · %d new words, first in your reviews: %s", len(e.Lines), len(words), strings.Join(some, " "))))
+	about := fmt.Sprintf("%d lines · %d new words, first in your reviews: %s", len(e.Lines), len(words), strings.Join(some, " "))
+	b.WriteString(ui.MutedStyle.Render(ui.WrapIndent(about, m.width)) + "\n")
 	b.WriteString("\n" + ui.SubtitleStyle.Render("  Scenes") + ui.MutedStyle.Render(fmt.Sprintf("  %d 铜钱 each; all of them: +%d 铜钱 +%d 元宝", episode.ScenePay, episode.FinishCopper, episode.FinishIngots)) + "\n")
 	rows := max(m.height-14, 6)
 	first := max(0, min(m.scene-rows/2, len(m.scenes)-rows))
@@ -87,7 +91,7 @@ func (m Model) episodeView() string {
 			fmt.Fprintf(&b, "    %s  %s\n", line, status)
 		}
 	}
-	b.WriteString("\n" + ui.HelpStyle.Render("  ↑↓ scene · enter answer its question · r read & listen · l listening drill · s shadow · t talk it over · esc back"))
+	b.WriteString("\n" + ui.HelpStyle.Render(ui.WrapIndent("↑↓ scene · enter answer its question · r read & listen · l listening drill · s shadow · t talk it over · esc back", m.width)))
 	return b.String()
 }
 
@@ -106,14 +110,14 @@ func (m Model) sceneView() string {
 		if l.Speaker != "" {
 			speaker = l.Speaker + "："
 		}
-		b.WriteString("  " + style.Render(speaker+l.Chinese) + "\n")
+		b.WriteString(style.Render(ui.WrapIndent(speaker+l.Chinese, m.width)) + "\n")
 		if m.answered >= 0 && strings.TrimSpace(l.English) != "" {
-			b.WriteString(ui.MutedStyle.Render("    "+l.English) + "\n")
+			b.WriteString(ui.MutedStyle.Render(pad(ui.WrapIndent(l.English, m.width-2), 2)) + "\n")
 		}
 	}
 	b.WriteString("\n  " + ui.SubtitleStyle.Render("What does the last line mean?") + "\n")
 	for i, c := range s.Choices {
-		line := fmt.Sprintf("  %d  %s", i+1, c)
+		line := choiceRow(i, c, m.width)
 		switch {
 		case m.answered >= 0 && i == s.Right:
 			line = ui.SuccessStyle.Render(line + "  ✓")
@@ -128,7 +132,7 @@ func (m Model) sceneView() string {
 	case m.answered == s.Right:
 		b.WriteString("\n" + ui.SuccessStyle.Render(fmt.Sprintf("  Right! +%d 铜钱", episode.ScenePay)) + "\n" + ui.HelpStyle.Render("  enter back to the scenes"))
 	default:
-		b.WriteString("\n" + ui.WarningStyle.Render("  Not quite. Read or hear the scene again, and try it tomorrow.") + "\n" + ui.HelpStyle.Render("  enter back to the scenes"))
+		b.WriteString("\n" + ui.WarningStyle.Render(ui.WrapIndent("Not quite. Read or hear the scene again, and try it tomorrow.", m.width)) + "\n" + ui.HelpStyle.Render("  enter back to the scenes"))
 	}
 	return b.String()
 }
@@ -139,12 +143,12 @@ func (m Model) listenView() string {
 	var b strings.Builder
 	b.WriteString(ui.TitleStyle.MarginBottom(0).Render(e.Title+" · Listening") + "\n\n")
 	if l.drill.Type {
-		b.WriteString("  " + ui.SubtitleStyle.Render("Type the line you hear.") + ui.MutedStyle.Render(fmt.Sprintf("  (%d characters)", len([]rune(hanOnly(line.Chinese))))) + "\n\n")
+		b.WriteString("  " + ui.SubtitleStyle.Render("Type the line you hear.") + ui.MutedStyle.Render(fmt.Sprintf("  (%d characters)", len([]rune(episode.Said(line.Chinese))))) + "\n\n")
 		b.WriteString("  " + l.input.View() + "\n")
 	} else {
 		b.WriteString("  " + ui.SubtitleStyle.Render("What does the line you hear mean?") + "\n")
 		for i, c := range l.drill.Choices {
-			row := fmt.Sprintf("  %d  %s", i+1, c)
+			row := choiceRow(i, c, m.width)
 			switch {
 			case l.answered && i == l.drill.Right:
 				row = ui.SuccessStyle.Render(row + "  ✓")
@@ -159,7 +163,7 @@ func (m Model) listenView() string {
 		if !l.right {
 			verdict = ui.WarningStyle.Render("  Not quite. Here it is:")
 		}
-		b.WriteString("\n" + verdict + "\n  " + ui.ChineseStyle.Render(line.Chinese) + "\n" + ui.MutedStyle.Render("  "+line.English) + "\n")
+		b.WriteString("\n" + verdict + "\n" + ui.ChineseStyle.Render(ui.WrapIndent(line.Chinese, m.width)) + "\n" + ui.MutedStyle.Render(ui.WrapIndent(line.English, m.width)) + "\n")
 		b.WriteString("\n" + ui.HelpStyle.Render("  enter next line · tab hear it again · esc finish"))
 		return b.String()
 	}
@@ -171,20 +175,23 @@ func (m Model) listenView() string {
 	return b.String()
 }
 
+// choiceRow numbers a choice two spaces in, wrapped to the window with its
+// later lines under the text rather than the number, and room left for the
+// ✓ or ✗ an answer adds.
+func choiceRow(i int, c string, width int) string {
+	return fmt.Sprintf("  %d  ", i+1) + strings.TrimPrefix(pad(ui.WrapIndent(c, width-6), 3), "     ")
+}
+
+// pad moves every line of s n more spaces in.
+func pad(s string, n int) string {
+	sp := strings.Repeat(" ", n)
+	return sp + strings.ReplaceAll(s, "\n", "\n"+sp)
+}
+
 func truncate(s string, n int) string {
 	r := []rune(s)
 	if len(r) <= n {
 		return s
 	}
 	return string(r[:n]) + "…"
-}
-
-func hanOnly(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if r >= 0x4E00 && r <= 0x9FFF {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }

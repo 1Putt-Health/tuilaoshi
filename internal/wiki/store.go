@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/therealsiege/tuilaoshi/internal/model"
@@ -25,6 +27,21 @@ type Store struct {
 	mu    sync.Mutex
 	pages map[string]cachedPage
 
+	// Fixed says the page files change only through this store (or a call
+	// to PagesChanged), as on the phone, where the wiki is the app's
+	// read-only copy: ListPages then lists them from memory instead of
+	// checking every file each time. The Mac leaves it off, since pages
+	// are edited outside the game.
+	Fixed  bool
+	listed []model.Page // the pages as last listed, before schedules (Fixed)
+
+	// editMu makes each read-modify-write of the progress documents (the
+	// purse, the study bookkeeping, the trail...) happen alone: the app calls
+	// the engine from many tasks at once, and two overlapping edits would
+	// each read the old document and the second write lose the first's
+	// change. Every exported method that writes progress takes it first.
+	editMu sync.Mutex
+
 	// Progress is the folder for the progress file and its backups; empty
 	// means Dir. Tests reading the real wiki point it elsewhere.
 	Progress string
@@ -38,13 +55,19 @@ type Store struct {
 
 	// Content is a folder of downloaded course content laid out like the
 	// wiki (private/courses/...), read over the wiki's own: the phone
-	// keeps the courses it downloads from the server there, and the
-	// bundle's copy is the fallback. Empty means none.
+	// keeps the courses it downloads from the server there (its bundle
+	// carries none). Empty means none.
 	Content string
 
-	// Scheduler is how reviews are spaced: SchedulerClassic (or empty)
-	// or SchedulerFSRS. The app sets it from the learner's settings.
-	Scheduler string
+	// Course is what the journey's chapters teach (journey.Course): the
+	// words of the chapter being played are learned first (see gentle.go).
+	// Empty leaves every new word in HSK order.
+	Course []CourseChapter
+
+	// fsrs is whether reviews are spaced with FSRS, not the classic
+	// scheduler. The app sets it from the learner's settings with
+	// SetScheduler, which may run while a review is recorded.
+	fsrs atomic.Bool
 
 	// The progress file (see progress.go), opened on first use.
 	dbOnce sync.Once
@@ -130,17 +153,24 @@ func (s *Store) ListPages() ([]model.Page, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var pages []model.Page
-	fresh := map[string]cachedPage{}
-	var err error
-	for _, root := range s.roots() {
-		if err = s.walkPages(root, fresh, &pages); err != nil {
-			break
+	if s.Fixed && s.listed != nil {
+		pages = slices.Clone(s.listed)
+	} else {
+		fresh := map[string]cachedPage{}
+		var err error
+		for _, root := range s.roots() {
+			if err = s.walkPages(root, fresh, &pages); err != nil {
+				break
+			}
+		}
+		if err != nil {
+			return pages, err
+		}
+		s.pages = fresh // drops deleted files
+		if s.Fixed {
+			s.listed = slices.Clone(pages)
 		}
 	}
-	if err != nil {
-		return pages, err
-	}
-	s.pages = fresh // drops deleted files
 	schedules, err := s.readSchedules()
 	if err != nil {
 		return pages, err
@@ -150,7 +180,16 @@ func (s *Store) ListPages() ([]model.Page, error) {
 			withSchedule(&pages[i], sch)
 		}
 	}
+	withWords(pages, schedules)
 	return pages, nil
+}
+
+// PagesChanged says page files were written or downloaded, so a Fixed
+// store lists them afresh. The store's own writers call it.
+func (s *Store) PagesChanged() {
+	s.mu.Lock()
+	s.listed = nil
+	s.mu.Unlock()
 }
 
 // walkPages adds the pages under root not already in fresh, reusing
@@ -201,6 +240,24 @@ func withSchedule(p *model.Page, sch wordSchedule) {
 	p.LastReviewed = parseDate(sch.LastReviewed)
 	p.ReviewInterval = sch.ReviewInterval
 	p.NextReview = parseDate(sch.NextReview)
+}
+
+// withWords gives each vocabulary page the saved intervals of its rows.
+func withWords(pages []model.Page, schedules map[string]wordSchedule) {
+	rows := map[string]map[string]int{} // page path -> card ID -> interval
+	for id, sch := range schedules {
+		page, _, isRow := strings.Cut(id, "#")
+		if !isRow {
+			continue
+		}
+		if rows[page] == nil {
+			rows[page] = map[string]int{}
+		}
+		rows[page][id] = sch.ReviewInterval
+	}
+	for i := range pages {
+		pages[i].Words = rows[pages[i].Path]
+	}
 }
 
 // ListPagesByType returns pages matching the given type.
@@ -294,5 +351,6 @@ func (s *Store) UpdateSection(relPath, heading string, update func(old string) s
 	if err != nil {
 		return err
 	}
+	defer s.PagesChanged()
 	return os.WriteFile(path, []byte(strings.Join(out, "\n")), 0644)
 }

@@ -65,6 +65,33 @@ final class StudyUITests: XCTestCase {
         }
     }
 
+    /// The Random Mix asks three cards, each in its own mode, by touch.
+    func testTheRandomMixAnswersCardsInMixedModes() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-fresh-progress", "-quiet"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 30))
+        app.buttons["door.study"].tap()
+        let mix = app.buttons["mode.random"]
+        for _ in 0..<4 where !mix.isHittable { app.swipeUp() }
+        mix.tap()
+        for n in 1...3 {
+            let check = app.buttons["Check"], show = app.buttons["Show answer"]
+            let asked = NSPredicate { _, _ in check.exists || show.exists }
+            wait(for: [XCTNSPredicateExpectation(predicate: asked, object: nil)], timeout: 10)
+            if check.exists {
+                app.textFields.firstMatch.tap()
+                app.textFields.firstMatch.typeText("书\n")
+            } else {
+                show.tap()
+            }
+            XCTAssertTrue(app.buttons["Good"].waitForExistence(timeout: 5), "card \(n): rating buttons after the answer")
+            app.buttons["Good"].tap()
+        }
+        shot(app, "random-mix")
+    }
+
     /// Settings turn the voice off, and it stays off: settings live in the
     /// progress file, which also syncs them with the Mac.
     func testVoicesCanBeTurnedOff() throws {
@@ -213,6 +240,26 @@ final class StudyUITests: XCTestCase {
             return nil
         }
         return next(sentence[...], [])
+    }
+
+    /// My progress leads to the achievements, counted and grouped.
+    func testTheAchievementsOpenFromMyProgress() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-fresh-progress", "-quiet"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 30))
+        let paper = app.buttons["paper.progress"]
+        for _ in 0..<6 where !paper.isHittable { app.swipeUp() }
+        paper.tap()
+        let link = app.buttons["progress.achievements"]
+        for _ in 0..<6 where !link.isHittable { app.swipeUp() }
+        link.tap()
+        let count = app.staticTexts["achievements.count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10), "the achievements should open")
+        XCTAssertTrue(count.label.hasSuffix("earned"), count.label)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH[c] %@", "Literacy")).firstMatch.exists, "grouped by category")
+        shot(app, "achievements")
     }
 
     /// The road opens on a fresh journey and is walked by the direction

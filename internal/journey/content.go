@@ -1,8 +1,11 @@
 package journey
 
 import (
+	"bytes"
 	"embed"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -46,6 +49,7 @@ type Content struct {
 	Errands      []Errand
 	Baigu        Baigu
 	GrammarGates []GrammarGate
+	Chapters     []Chapter
 }
 
 // Progression sets which characters count toward opening a stage.
@@ -53,6 +57,7 @@ type Progression struct {
 	LearningUntil    int     `yaml:"learning_until"`    // last stage that counts characters being learned
 	LearningInterval int     `yaml:"learning_interval"` // review interval (days) that counts as learned
 	EpisodeStep      float64 `yaml:"episode_step"`      // tribulations between the learner's episodes
+	ChapterShare     int     `yaml:"chapter_share"`     // percent of a chapter's words learned that opens the next
 }
 
 // LearnedInterval is the review interval, in days, at which a character or
@@ -76,10 +81,13 @@ func mustLoadContent() Content {
 	return c
 }
 
-// LoadContent parses the embedded content files.
-func LoadContent() (Content, error) {
-	var c Content
-	files := []struct {
+// contentFiles names each content file (content/NAME.yaml) and the part
+// of c it is read into.
+func contentFiles(c *Content) []struct {
+	name string
+	into any
+} {
+	return []struct {
 		name string
 		into any
 	}{
@@ -112,8 +120,39 @@ func LoadContent() (Content, error) {
 		{"errands", &c.Errands},
 		{"baigu", &c.Baigu},
 		{"grammar_gates", &c.GrammarGates},
+		{"chapters", &c.Chapters},
 	}
-	for _, f := range files {
+}
+
+// ContentFileNames are the content files the game loads, without .yaml.
+func ContentFileNames() []string {
+	var names []string
+	for _, f := range contentFiles(&Content{}) {
+		names = append(names, f.name)
+	}
+	return names
+}
+
+// DecodeContentFile reads one content file as the game does, but strictly:
+// a key the game has no field for (a typo, a misplaced field) is an error.
+func DecodeContentFile(name string, data []byte) error {
+	for _, f := range contentFiles(&Content{}) {
+		if f.name == name {
+			dec := yaml.NewDecoder(bytes.NewReader(data))
+			dec.KnownFields(true)
+			if err := dec.Decode(f.into); err != nil && !errors.Is(err, io.EOF) {
+				return fmt.Errorf("%s.yaml: %w", name, err)
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("%s.yaml: not a file the game loads", name)
+}
+
+// LoadContent parses the embedded content files.
+func LoadContent() (Content, error) {
+	var c Content
+	for _, f := range contentFiles(&c) {
 		data, err := contentFS.ReadFile("content/" + f.name + ".yaml")
 		if err != nil {
 			return Content{}, fmt.Errorf("journey content: %w", err)

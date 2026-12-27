@@ -49,7 +49,6 @@ type Day struct {
 // (eventRoll and plotRoll draw 0-99 against their chances; nil rolls at
 // random). The trail is saved; the error is the saves'.
 func (w *Walk) Walked(weather string, eventRoll, plotRoll func() int) (Day, error) {
-	var err error
 	w.Trail.Weather = weather
 	if w.Region.At(w.Pos) == journey.TileTown {
 		w.Trail.Water = journey.MaxWater // wells in every town
@@ -61,18 +60,14 @@ func (w *Walk) Walked(weather string, eventRoll, plotRoll func() int) (Day, erro
 		if w.Trail.Collapsed() {
 			d.Collapsed = true
 			d.Note += w.carryBack()
-			err = w.Save()
-		} else {
-			d.Event = w.pickEvent(eventRoll)
-			if d.Event == nil {
-				d.Plot, d.Order = pickPlot(w.Trail.Forewarned, plotRoll)
-			}
+			return d, w.saveCarriedBack()
+		}
+		d.Event = w.pickEvent(eventRoll)
+		if d.Event == nil {
+			d.Plot, d.Order = pickPlot(w.Trail.Forewarned, plotRoll)
 		}
 	}
-	if serr := w.SaveTrail(); err == nil {
-		err = serr
-	}
-	return d, err
+	return d, w.SaveTrail()
 }
 
 // carryBack takes the party to the last town passed (or the region's
@@ -90,6 +85,13 @@ func (w *Walk) carryBack() string {
 	return " 唐僧 collapses; the disciples carry him back to rest. Rest at an inn, eat well, and slow the pace."
 }
 
+// saveCarriedBack saves the place the party was carried back to and the
+// trail in one write: half a collapse saved would leave the master carried
+// back still collapsed, or revived where he fell.
+func (w Walk) saveCarriedBack() error {
+	return w.Store.SetPlaceWithTrail(wiki.Place{Region: w.Region.Region.ID, X: w.Pos.X, Y: w.Pos.Y}, w.Trail)
+}
+
 // NextPace changes to the next pace and says what it does.
 func (w *Walk) NextPace() (string, error) {
 	w.Trail.Pace = journey.Next(journey.Paces, w.Trail.Pace)
@@ -102,21 +104,32 @@ func (w *Walk) NextRations() (string, error) {
 	return "Rations: " + w.Trail.Rations + RationNote[w.Trail.Rations], w.SaveTrail()
 }
 
-// Rest passes a day without walking, at today's weather, and says what it brought.
+// Rest passes a day without walking, at today's weather, and says what it
+// brought. A rest with no food or water can still leave the master
+// collapsed: he is carried back, as on a walked day.
 func (w *Walk) Rest(weather string) (string, error) {
 	w.Trail.Weather = weather
 	w.Trail.PassDay(w.Members, w.Region.Region.Terrain, true)
-	return strings.Join(append([]string{fmt.Sprintf("Day %d. The party rests.", w.Trail.Day)}, w.Trail.Notes...), " "), w.SaveTrail()
+	note := strings.Join(append([]string{fmt.Sprintf("Day %d. The party rests.", w.Trail.Day)}, w.Trail.Notes...), " ")
+	if w.Trail.Collapsed() {
+		note += w.carryBack()
+		return note, w.saveCarriedBack()
+	}
+	return note, w.SaveTrail()
 }
 
 // SaveTrail records the trail.
 func (w Walk) SaveTrail() error { return w.Store.SaveTrail(w.Trail) }
 
-// FoodLow reports whether the 斋饭 is down to two days' filling rations.
-func (w Walk) FoodLow() bool { return w.Trail.Food < 3*len(w.Members)*2 }
+// FoodLow reports whether the 斋饭 is down to two days' eating at the
+// rations and weather.
+func (w Walk) FoodLow() bool { return w.Trail.Food < 2*w.Trail.DailyFood(len(w.Members)) }
 
-// WaterLow reports whether the water is down to two days' drinking.
-func (w Walk) WaterLow() bool { return w.Trail.Water < len(w.Members)*2 }
+// WaterLow reports whether the water is down to two days' drinking on this
+// terrain in this weather.
+func (w Walk) WaterLow() bool {
+	return w.Trail.Water < 2*w.Trail.DailyWater(len(w.Members), w.Region.Region.Terrain)
+}
 
 // SandalDaysLeft is how many more days the party's sandals last; 0 or
 // less when worn out.

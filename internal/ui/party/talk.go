@@ -51,7 +51,7 @@ func (m Model) startTalk() (Model, tea.Cmd) {
 		m.note = "Talking needs ANTHROPIC_API_KEY (in ~/.config/tuilaoshi/env)."
 		return m, nil
 	}
-	cards, err := m.store.DrillableCards()
+	cards, err := m.store.StudyCards(time.Now()) // the words on their saved schedules, and today's new ones
 	if err != nil {
 		m.loadErr = err
 	}
@@ -108,6 +108,11 @@ func (m Model) onReply(msg talkReplyMsg) Model {
 	if msg.err != nil {
 		t.Failed() // let the learner try again
 		m.note = "Couldn't reach Claude: " + msg.err.Error()
+		if len(t.History) == 0 {
+			// The opener failed: end the talk, as the iPhone does, or the
+			// learner's first line would be taken for the opener.
+			m.talk = nil
+		}
 		return m
 	}
 	if note, _ := t.Heard(m.store, msg.text, time.Now()); note != "" { //nolint:errcheck // the note carries the error
@@ -120,8 +125,13 @@ func (m Model) onReply(msg talkReplyMsg) Model {
 func (m Model) updateTalk(k tea.KeyMsg) (Model, tea.Cmd) {
 	switch {
 	case k.Type == tea.KeyEsc && !m.input.Composing():
+		err := m.talk.End(m.store, time.Now())
 		m.talk = nil
-		return m.Refresh(), nil
+		m = m.Refresh()
+		if err != nil {
+			m.note = "Could not save the bond: " + err.Error()
+		}
+		return m, nil
 	case k.Type == tea.KeyEnter && !m.input.Composing():
 		text := strings.TrimSpace(m.input.Value())
 		if text == "" || m.talk.waiting {
@@ -138,17 +148,18 @@ func (m Model) updateTalk(k tea.KeyMsg) (Model, tea.Cmd) {
 func (m Model) talkView() string {
 	t := m.talk
 	var b strings.Builder
-	b.WriteString(ui.TitleStyle.MarginBottom(0).Render("谈心 Talking with "+t.With.Name+" "+t.With.English) + "\n")
+	b.WriteString(m.title("谈心 Talking with "+t.With.Name+" "+t.With.English) + "\n")
 	var words []string
 	for _, w := range t.Words {
-		words = append(words, ui.ChineseStyle.Render(w.Chinese)+" "+w.Pinyin+" "+ui.MutedStyle.Render(w.English))
+		english := strings.Fields(w.English) // each word muted, so a wrap keeps the colour
+		for i, e := range english {
+			english[i] = ui.MutedStyle.Render(e)
+		}
+		words = append(words, ui.ChineseStyle.Render(w.Chinese)+" "+w.Pinyin+" "+strings.Join(english, " "))
 	}
-	b.WriteString("  Use these: " + strings.Join(words, " · ") + "\n\n")
+	b.WriteString(ui.WrapIndent("Use these: "+strings.Join(words, " · "), m.width) + "\n\n")
 
-	width := 76
-	if m.width > 0 {
-		width = max(m.width-8, 30)
-	}
+	width := m.talkWidth()
 	var lines []string
 	for _, h := range t.Shown() { // the opener stays hidden
 		who := ui.ChineseStyle.Render(t.With.Name + "：")
@@ -171,8 +182,16 @@ func (m Model) talkView() string {
 	}
 	b.WriteString("\n  " + m.input.View() + "\n")
 	if m.note != "" {
-		b.WriteString(ui.WarningStyle.Render("  "+m.note) + "\n")
+		b.WriteString(ui.WarningStyle.Render(ui.WrapIndent(m.note, m.width)) + "\n")
 	}
-	b.WriteString(ui.HelpStyle.Render(fmt.Sprintf("  enter send · ctrl+space pinyin/English · esc end · bond from talk today, up to %d", wiki.TalkCap)))
+	b.WriteString(ui.HelpStyle.Width(max(m.width, 0)).Render(fmt.Sprintf("  enter send · ctrl+space pinyin/English · esc end · bond from talk today, up to %d", wiki.TalkCap)))
 	return b.String()
+}
+
+// talkWidth is the columns a talk's lines wrap to.
+func (m Model) talkWidth() int {
+	if m.width > 0 {
+		return max(m.width-8, 30)
+	}
+	return 76
 }

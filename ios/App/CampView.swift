@@ -3,6 +3,8 @@ import SwiftUI
 /// Camp: today's numbers, the stage being worked on, the party, and the
 /// doors to every other part of the game.
 struct CampView: View {
+    /// Opens the playable chapter; nil when this build carries none.
+    var playChapter: (() -> Void)?
     @Environment(Engine.self) private var engine
     @State private var today: Today?
     @State private var todayFailed: String?
@@ -17,8 +19,11 @@ struct CampView: View {
             case .ready(let camp):
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
+                        if let playChapter { PlayChapter(play: playChapter) }
+                        CampFire(party: camp.party, term: camp.term)
                         header(camp)
                         numbers(camp)
+                        IncenseRow()
                         if let today { TodayPanel(today: today) }
                         if let todayFailed { LoadNote(what: "Today's panel", message: todayFailed) { await loadToday() } }
                         if let stage = camp.stage { StageCard(stage: stage) }
@@ -58,8 +63,11 @@ struct CampView: View {
             case .road: RoadView()
             case .talk: TalkView()
             case .towns: TownListView()
+            case .lookup: LookupView()
+            case .radicals: RadicalsView()
             }
         }
+        .lookupDestinations()
     }
 
     /// A failed refresh keeps the panel as it was, and says why.
@@ -283,9 +291,32 @@ private struct StageCard: View {
     }
 }
 
+/// The door back into the playable chapter.
+private struct PlayChapter: View {
+    let play: () -> Void
+
+    var body: some View {
+        Button(action: play) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("猴王出世").font(Theme.heading(24))
+                    Text("Play The Monkey King is born").font(.subheadline)
+                }
+                Spacer()
+                Image(systemName: "play.circle.fill").font(.largeTitle)
+            }
+            .padding()
+            .foregroundStyle(.white)
+            .background(Theme.jade, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("camp.chapter")
+    }
+}
+
 /// The places camp leads to.
 enum Door: String, CaseIterable, Identifiable, Hashable {
-    case study, read, road, talk, towns
+    case study, read, road, talk, towns, lookup, radicals
 
     var id: Self { self }
 
@@ -296,6 +327,8 @@ enum Door: String, CaseIterable, Identifiable, Hashable {
         case .road: "上路 The road"
         case .talk: "谈 Talk with Claude"
         case .towns: "城镇 Towns"
+        case .lookup: "查 Look up"
+        case .radicals: "部首 Radicals"
         }
     }
 
@@ -306,6 +339,8 @@ enum Door: String, CaseIterable, Identifiable, Hashable {
         case .road: "Walk the region to the next tribulation"
         case .talk: "The tutor's chat, and sparring with the party"
         case .towns: "The inn, the store, notices, riddles and errands"
+        case .lookup: "Grammar, words and characters in the wiki, by Chinese, pinyin or English"
+        case .radicals: "Radical families: what each means and the characters built from it"
         }
     }
 
@@ -316,6 +351,8 @@ enum Door: String, CaseIterable, Identifiable, Hashable {
         case .road: "map"
         case .talk: "bubble.left.and.bubble.right"
         case .towns: "building.columns"
+        case .lookup: "magnifyingglass"
+        case .radicals: "square.grid.3x3"
         }
     }
 }

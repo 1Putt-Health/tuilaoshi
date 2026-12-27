@@ -32,6 +32,7 @@ const (
 )
 
 type decomposedMsg struct {
+	of    int // the lookup it answers
 	parts map[string][]string
 	err   error
 }
@@ -44,12 +45,14 @@ type Model struct {
 	now       func() time.Time
 	rng       *rand.Rand
 
-	round forge.Round
-	state state
+	round  forge.Round
+	state  state
+	lookup int // the lookup under way; a reply to an earlier one is dropped
 
 	note          string
 	width, height int
 	loadErr       error
+	saveErr       error // the last save of the session and materials
 }
 
 // New creates the forge; without a Claude client only characters already
@@ -76,12 +79,13 @@ func (m Model) Refresh() (Model, tea.Cmd) {
 	m.note = ""
 	if missing := m.round.Missing; len(missing) > 0 && m.decompose != nil {
 		m.state = stateLoading
-		decompose := m.decompose
+		m.lookup++
+		decompose, of := m.decompose, m.lookup
 		return m, func() tea.Msg {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			parts, err := decompose(ctx, missing)
-			return decomposedMsg{parts, err}
+			return decomposedMsg{of, parts, err}
 		}
 	}
 	return m.start(), nil
@@ -98,6 +102,9 @@ func (m Model) start() Model {
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	if d, ok := msg.(decomposedMsg); ok {
+		if d.of != m.lookup || m.state != stateLoading {
+			return m, nil // the forge was left, or opened again, since
+		}
 		if d.err != nil {
 			m.note = "Couldn't reach Claude for new characters; forging the ones already known."
 		} else if err := m.round.AddParts(m.store, d.parts); err != nil {
@@ -110,13 +117,18 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	if key.Matches(k, m.gkeys.Back) {
-		return m.end(), ui.SwitchTo(ui.ViewDashboard)
+		if m = m.end(); m.saveErr != nil {
+			return m, nil // stays, saying why; esc tries again
+		}
+		return m, ui.SwitchTo(ui.ViewDashboard)
 	}
 	switch m.state {
 	case stateResult:
 		if key.Matches(k, m.gkeys.Enter) || k.Type == tea.KeySpace {
 			if !m.round.Next() {
-				m = m.end()
+				if m = m.end(); m.saveErr != nil {
+					return m, nil // the round stays, saying why; enter tries again
+				}
 				var cmd tea.Cmd
 				m, cmd = m.Refresh()
 				return m, cmd
@@ -148,8 +160,13 @@ func (m Model) pick(k tea.KeyMsg) Model {
 
 // end saves the session (paying for fresh recall) and the materials earned.
 func (m Model) end() Model {
-	if err := m.round.End(m.store, m.now()); err != nil {
-		m.loadErr = err
-	}
+	m.saveErr = m.round.End(m.store, m.now())
 	return m
 }
+
+// Leave saves the characters struck so far when the forge is left another
+// way than esc, as when the game quits.
+func (m Model) Leave() Model { return m.end() }
+
+// SaveErr is why the forge's session or materials couldn't be saved, or nil.
+func (m Model) SaveErr() error { return m.saveErr }

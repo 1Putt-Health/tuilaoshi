@@ -27,6 +27,9 @@ type Bible struct {
 	Crossings  map[string]string `yaml:"crossings"`
 	Party      map[string]string `yaml:"party"`
 	Characters map[string]string `yaml:"characters"`
+	// Shots are a portrait's key-art brief: the moment, camera, light,
+	// atmosphere and the details that make it, added after the subject.
+	Shots map[string]string `yaml:"shots"`
 	// SceneFrames are framings a scene can pick instead of the scene
 	// kind's battle framing: an entrance, a story moment, a battle move.
 	SceneFrames map[string]string `yaml:"scene_frames"`
@@ -41,14 +44,24 @@ type Scene struct {
 	Cast  []string `yaml:"cast"`
 	Place string   `yaml:"place"` // only when it happens away from the stage's region, as a backstory does
 	Frame string   `yaml:"frame"` // a key in scene_frames; empty is the scene kind's battle framing
+	Tall  bool     `yaml:"tall"`  // 9:16 to fill the phone's screen, framed by scene_frames' tall as well
 	Text  string   `yaml:"text"`
 }
 
 // Kind is one kind of picture: its aspect ratio and framing.
 type Kind struct {
-	Ratio  string `yaml:"ratio"`
-	Frame  string `yaml:"frame"`
-	Legend string `yaml:"legend"`
+	Ratio  string            `yaml:"ratio"`
+	Frame  string            `yaml:"frame"`
+	Frames map[string]string `yaml:"frames"` // a direction's own framing, in place of Frame
+	Legend string            `yaml:"legend"`
+}
+
+// frame is the kind's framing in the chosen direction.
+func (p composer) frame(k Kind) string {
+	if f, ok := k.Frames[p.direction]; ok {
+		return f
+	}
+	return k.Frame
 }
 
 func loadBible() (Bible, error) {
@@ -175,7 +188,15 @@ func (p composer) portrait(name string) (Job, error) {
 		}
 	}
 	return Job{Kind: "portrait", Name: name, Ratio: k.Ratio, Subject: name, Peers: peers,
-		Prompt: p.join(k.Frame, desc, place, p.b.World, p.style(), p.b.Never)}, nil
+		Prompt: p.join(p.frame(k), desc, p.shot(name), place, p.b.World, p.style(), p.b.Never)}, nil
+}
+
+// shot is the portrait's key-art brief, if it has one.
+func (p composer) shot(name string) string {
+	if s, ok := p.b.Shots[name]; ok {
+		return "Shot: " + s
+	}
+	return ""
 }
 
 // sheet is a character's model sheet: every side of them, their face and
@@ -188,7 +209,7 @@ func (p composer) sheet(name string) (Job, error) {
 	}
 	k := p.b.Kinds["sheet"]
 	return Job{Kind: "sheet", Name: name, Ratio: k.Ratio, Subject: name,
-		Prompt: p.join(k.Frame, "Subject: "+desc, p.b.World, p.style(), p.b.Never)}, nil
+		Prompt: p.join(p.frame(k), "Subject: "+desc, p.b.World, p.style(), p.b.Never)}, nil
 }
 
 func (p composer) region(id string) (journey.Region, int, error) {
@@ -226,7 +247,7 @@ func (p composer) vista(id string) (Job, error) {
 			cast = append(cast, c)
 		}
 	}
-	frame := strings.ReplaceAll(k.Frame, "{party}", strings.Join(party, "; "))
+	frame := strings.ReplaceAll(p.frame(k), "{party}", strings.Join(party, "; "))
 	return Job{Kind: "vista", Name: r.ID, Ratio: k.Ratio, Cast: cast,
 		Prompt: p.join(frame, p.place(r), p.events(r), p.b.World, p.style(), p.b.Never)}, nil
 }
@@ -244,7 +265,7 @@ func (p composer) worldMap(id string) (Job, error) {
 	legend := strings.NewReplacer("{block}", p.b.Terrain[r.Terrain].Block, "{crossing}", crossing).Replace(k.Legend)
 	m := journey.BuildMap(i)
 	return Job{Kind: "map", Name: r.ID, Ratio: k.Ratio, Layout: &m,
-		Prompt: p.join(k.Frame, legend, p.place(r), p.b.World, p.style(), p.b.Never)}, nil
+		Prompt: p.join(p.frame(k), legend, p.place(r), p.b.World, p.style(), p.b.Never)}, nil
 }
 
 func (p composer) town(id string) (Job, error) {
@@ -253,14 +274,14 @@ func (p composer) town(id string) (Job, error) {
 			k := p.b.Kinds["town"]
 			subject := fmt.Sprintf("Subject: %s (%s). %s", t.English, t.Name, t.DescEnglish)
 			return Job{Kind: "town", Name: t.ID, Ratio: k.Ratio,
-				Prompt: p.join(k.Frame, subject, p.place(p.regionAt(t.Stage)), p.b.World, p.style(), p.b.Never)}, nil
+				Prompt: p.join(p.frame(k), subject, p.place(p.regionAt(t.Stage)), p.b.World, p.style(), p.b.Never)}, nil
 		}
 	}
 	return Job{}, fmt.Errorf("no town %s", id)
 }
 
-// english is a character's English name from the game's content, else
-// their Chinese name.
+// english is a character's English name from the game's content, else the
+// name their sheet opens with, else their Chinese name.
 func (p composer) english(name string) string {
 	for _, c := range p.c.Companions {
 		if c.Name == name {
@@ -272,6 +293,9 @@ func (p composer) english(name string) string {
 			return e.English
 		}
 	}
+	if n, _, ok := strings.Cut(p.b.Characters[name], ","); ok {
+		return n
+	}
 	return name
 }
 
@@ -281,13 +305,18 @@ func (p composer) scene(id string) (Job, error) {
 			continue
 		}
 		k := p.b.Kinds["scene"]
-		frame := k.Frame
+		frame := p.frame(k)
 		if s.Frame != "" {
 			f, ok := p.b.SceneFrames[s.Frame]
 			if !ok {
 				return Job{}, fmt.Errorf("scene %s: no scene frame %q", id, s.Frame)
 			}
 			frame = f
+		}
+		ratio := k.Ratio
+		if s.Tall {
+			ratio = "9:16"
+			frame = p.join(strings.Replace(frame, "a wide", "a tall", 1), p.b.SceneFrames["tall"])
 		}
 		place := p.place(p.regionAt(s.Stage))
 		if s.Place != "" {
@@ -304,7 +333,7 @@ func (p composer) scene(id string) (Job, error) {
 			keep = append(keep, figure{n, p.english(n)})
 		}
 		cast := "Who is in it, and how they look:\n" + strings.Join(sheets, "\n")
-		return Job{Kind: "scene", Name: s.ID, Ratio: k.Ratio, Keep: keep,
+		return Job{Kind: "scene", Name: s.ID, Ratio: ratio, Keep: keep,
 			Prompt: p.join(frame, "Scene: "+strings.TrimSpace(s.Text), cast, place, p.b.World, p.style(), p.b.Never)}, nil
 	}
 	return Job{}, fmt.Errorf("no scene %s", id)

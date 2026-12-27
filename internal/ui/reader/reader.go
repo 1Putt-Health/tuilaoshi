@@ -7,7 +7,10 @@ package reader
 import (
 	"errors"
 	"strings"
+	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
@@ -71,11 +74,13 @@ type Model struct {
 	decks       map[string][]model.Card // drillable cards by Chinese, for glosses and scheduling
 	vocab       map[string][]model.Card // the open reading's own vocabulary table
 	marked      map[string]bool         // words marked as not known this visit
+	forgotten   map[string]bool         // cards sent to the reviews this visit, by ID
 	english     []string                // each line's translation, when known
 	showEnglish bool                    // show the current line's translation
 	pinyin      []string                // each line's pinyin, when known
 	showPinyin  bool                    // show the pinyin under every line
 	audio       string                  // the episode's original audio, if any
+	clipErr     error                   // why the last line's audio couldn't play
 	clips       []clip                  // where each line is spoken in it
 	status      string                  // result of the last mark
 
@@ -86,7 +91,7 @@ type Model struct {
 	chapters    []wiki.StoryChapter // chapters told so far, in order
 	story       bool                // on the storyteller's shelf
 	shelfCursor int                 // 0 tells the next chapter; then told ones, newest first
-	telling     bool                // waiting for the storyteller
+	telling     *atomic.Bool        // a telling is running; shared by copies, cleared when it returns
 	chapterOpen bool                // the open text is a told chapter
 	listening   *listening          // a chapter being heard before it is read (listen.go)
 
@@ -96,7 +101,7 @@ type Model struct {
 
 // New creates a reading view.
 func New(store *wiki.Store) Model {
-	return Model{store: store, gkeys: ui.DefaultGlobalKeys(), now: time.Now}
+	return Model{store: store, gkeys: ui.DefaultGlobalKeys(), now: time.Now, telling: new(atomic.Bool)}
 }
 
 // WithStoryteller lets the storyteller tell new chapters through Claude;
@@ -131,8 +136,9 @@ func (m Model) Refresh() Model {
 	told, toldErr := m.store.StoryChaptersTold()
 	m.loadErr = errors.Join(readErr, cardsErr, privErr, pagesErr, clearedErr, toldErr)
 	// A chapter told while the learner was away was saved, though its reply
-	// never reached this screen, so stop waiting for it.
-	m.chapters, m.known, m.story, m.telling = told, camp.KnownWords(cards, pages), false, false
+	// never reached this screen; one still being told is still waited for
+	// (m.telling).
+	m.chapters, m.known, m.story = told, camp.KnownWords(cards, pages), false
 	m.items = nil
 	for i := range readings {
 		m.items = append(m.items, item{title: readings[i].Title, tag: readings[i].Level, page: &readings[i]})
@@ -153,10 +159,8 @@ func (m Model) Refresh() Model {
 	for _, c := range cards {
 		m.decks[c.Chinese] = append(m.decks[c.Chinese], c)
 	}
-	m.open, m.saveErr, m.status = false, nil, ""
-	if m.listCursor >= len(m.items) {
-		m.listCursor = 0
-	}
+	m.open, m.saveErr, m.status, m.clipErr = false, nil, "", nil
+	m.listCursor = max(0, min(m.listCursor, len(m.items)-1)) // a shorter list keeps the cursor near
 	return m
 }
 
@@ -195,7 +199,7 @@ func (m Model) OpenText(title string, lines []string, vocab []model.Card) Model 
 		m.lines = append(m.lines, toks)
 		m.pinyin = append(m.pinyin, strings.Join(py, " "))
 	}
-	m.open, m.cursor, m.marked, m.status = true, 0, map[string]bool{}, ""
+	m.open, m.cursor, m.marked, m.forgotten, m.status, m.saveErr, m.clipErr = true, 0, map[string]bool{}, map[string]bool{}, "", nil, nil
 	return m
 }
 
@@ -262,14 +266,19 @@ func (m Model) mark() Model {
 		m.status = w + " is not in your decks yet"
 		return m
 	}
-	for _, c := range cards {
+	for i, c := range cards {
 		card := c
+		if m.forgotten[card.ID] {
+			continue // saved before a later card failed
+		}
 		if err := m.store.RecordForgotten(&card, time.Now()); err != nil {
-			m.saveErr = err
+			m.saveErr, m.status = err, "" // the error is shown, not the last word's line
 			return m
 		}
+		m.forgotten[card.ID] = true
+		cards[i] = card // a later mark, after the text is opened again, starts from this one
 	}
-	m.marked[w] = true
+	m.marked[w], m.saveErr = true, nil
 	m.status = w + " will come back for review tomorrow"
 	return m
 }
@@ -283,14 +292,12 @@ func (m Model) sentenceCard() Model {
 		m.status = "Pick a word with a meaning to make a sentence card."
 		return m
 	}
-	var line strings.Builder
-	for _, t := range m.lines[m.words[m.cursor].line] {
-		line.WriteString(t.Text)
-	}
-	added, err := m.store.AddSentenceCard(wiki.Word{Chinese: w, Pinyin: gl[0].Pinyin, Meaning: gl[0].English}, line.String(), time.Now())
+	at := m.words[m.cursor]
+	added, err := m.store.AddSentenceCard(wiki.Word{Chinese: w, Pinyin: gl[0].Pinyin, Meaning: gl[0].English}, spoken(m.lines[at.line], at.tok), time.Now())
+	m.saveErr = err // a card that saves clears an earlier failure
 	switch {
 	case err != nil:
-		m.saveErr = err
+		m.status = "" // the error is shown, not the last word's line
 	case added:
 		m.status = w + " joins your reviews with this sentence"
 	default:
@@ -301,9 +308,7 @@ func (m Model) sentenceCard() Model {
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	if done, ok := msg.(clipDoneMsg); ok {
-		if done.err != nil {
-			m.status = done.err.Error()
-		}
+		m.clipErr = done.err // shown above every view, after esc too
 		return m, nil
 	}
 	if told, ok := msg.(toldMsg); ok {
@@ -346,9 +351,9 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		m.cursor--
 		m.status = ""
 	case key.Matches(k, m.gkeys.Down):
-		m.cursor = m.lineStart(+1)
+		m.cursor, m.status = m.lineStart(+1), ""
 	case key.Matches(k, m.gkeys.Up):
-		m.cursor = m.lineStart(-1)
+		m.cursor, m.status = m.lineStart(-1), ""
 	case key.Matches(k, m.gkeys.Enter):
 		m = m.mark()
 	case k.String() == "c":
@@ -358,6 +363,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case k.String() == "y":
 		m.showPinyin = !m.showPinyin
 	case k.String() == "p":
+		m.clipErr = nil
 		return m, m.playLine()
 	}
 	return m, nil
@@ -384,3 +390,42 @@ func (m Model) lineStart(dir int) int {
 	}
 	return m.cursor
 }
+
+// spoken is a line for a sentence card made from its word at token tok:
+// the line without a speaker's "服务员：" in front, unless the word is
+// in the speaker's name or the line is narration quoting someone.
+func spoken(toks []segment.Token, tok int) string {
+	var line strings.Builder
+	start := 0 // where the word begins in the line
+	for i, t := range toks {
+		if i == tok {
+			start = line.Len()
+		}
+		line.WriteString(t.Text)
+	}
+	s := line.String()
+	who, said, ok := strings.Cut(s, "：")
+	if !ok || utf8.RuneCountInString(who) > 6 || start < len(who) || !strings.ContainsFunc(said, isHan) || narration(who, said) {
+		return s
+	}
+	return strings.TrimSpace(said)
+}
+
+// narration reports whether "who：said" quotes someone in the telling
+// ("老李说：“……”", "信上写道：……"), so "who" is part of the sentence.
+func narration(who, said string) bool {
+	said = strings.TrimSpace(said)
+	for _, quote := range []string{"“", "「", "\""} {
+		if strings.HasPrefix(said, quote) {
+			return true
+		}
+	}
+	for _, verb := range []string{"说", "道", "问", "喊", "想", "写着", "答"} {
+		if strings.HasSuffix(who, verb) {
+			return true
+		}
+	}
+	return false
+}
+
+func isHan(r rune) bool { return unicode.Is(unicode.Han, r) }

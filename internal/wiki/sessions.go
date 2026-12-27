@@ -1,6 +1,7 @@
 package wiki
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -42,13 +43,21 @@ type sessionRecord struct {
 // WriteSession saves a drill, review, or battle session as a markdown file in
 // wiki/sessions/, and pays its coins (see payForSession).
 func (s *Store) WriteSession(sess model.Session) error {
+	s.editMu.Lock()
+	defer s.editMu.Unlock()
 	sessDir := filepath.Join(s.pagesDir(), sessionsDir)
 	if err := os.MkdirAll(sessDir, 0755); err != nil {
 		return fmt.Errorf("create sessions dir: %w", err)
 	}
 
-	// Sessions started in the same second get their own files.
-	base := sess.StartedAt.Format("2006-01-02-150405")
+	// The file's name dates the session, and it counts on the day it ended,
+	// as its coins do: a screen left open overnight began the day before.
+	// Sessions ended in the same second get their own files.
+	at := sess.EndedAt
+	if at.IsZero() {
+		at = sess.StartedAt
+	}
+	base := at.Format("2006-01-02-150405")
 	path := filepath.Join(sessDir, base+".md")
 	for n := 2; ; n++ {
 		if _, err := os.Stat(path); os.IsNotExist(err) {
@@ -61,7 +70,7 @@ func (s *Store) WriteSession(sess model.Session) error {
 	b.WriteString("---\n")
 	b.WriteString("type: session\n")
 	b.WriteString("status: active\n")
-	fmt.Fprintf(&b, "last_reviewed: %s\n", FormatDate(time.Now()))
+	fmt.Fprintf(&b, "last_reviewed: %s\n", FormatDate(sess.EndedAt))
 	fmt.Fprintf(&b, "tags: [%s]\n", sess.Type)
 	b.WriteString("---\n\n")
 
@@ -93,7 +102,13 @@ func (s *Store) WriteSession(sess model.Session) error {
 	if err := os.WriteFile(path, []byte(b.String()), 0644); err != nil {
 		return err
 	}
-	return s.payForSession(sess)
+	s.PagesChanged()
+	// A session that can't be paid for isn't kept, so writing it again
+	// doesn't log it twice (#614).
+	if err := s.payForSession(sess); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	return nil
 }
 
 func difficultyLabel(d model.DrillDifficulty) string {
@@ -178,9 +193,9 @@ func parseResultRow(line string) (correct, ok bool) {
 	return false, false
 }
 
-// TodayStats computes stats from session files for today.
-func (s *Store) TodayStats() DailyStats {
-	today := time.Now().Format(dateFmt)
+// TodayStats computes stats from session files for now's day.
+func (s *Store) TodayStats(now time.Time) DailyStats {
+	today := now.Format(dateFmt)
 	stats := DailyStats{Date: today}
 	for _, rec := range s.readSessions() {
 		if rec.Date == today {
@@ -191,20 +206,28 @@ func (s *Store) TodayStats() DailyStats {
 	return stats
 }
 
-// Streak counts consecutive days (ending today or yesterday) with at least one session.
-func (s *Store) Streak() int {
+// Streak counts consecutive days (ending on now's day or the day before)
+// with at least one session.
+func (s *Store) Streak(now time.Time) int {
+	j, err := s.readStudy()
+	if err != nil {
+		return s.streak(nil, now) // unreadable shields and rest days cover no days
+	}
+	return s.streak(append(j.Shielded, j.Rested...), now)
+}
+
+// streak counts the streak with these days, covered by a shield or a rest
+// day, counted as studied.
+func (s *Store) streak(shielded []string, now time.Time) int {
 	dates := make(map[string]bool)
 	for _, rec := range s.readSessions() {
 		dates[rec.Date] = true
 	}
-	// Days covered by a streak shield count as studied.
-	if j, err := s.readStudy(); err == nil {
-		for _, d := range j.Shielded {
-			dates[d] = true
-		}
+	for _, d := range shielded {
+		dates[d] = true
 	}
 
-	day := time.Now()
+	day := now
 	// Allow streak to start from today or yesterday
 	if !dates[day.Format(dateFmt)] {
 		day = day.AddDate(0, 0, -1)
@@ -217,10 +240,10 @@ func (s *Store) Streak() int {
 	return streak
 }
 
-// WeekStats returns DailyStats for each of the last 7 days (index 0 = 6 days ago, 6 = today).
-func (s *Store) WeekStats() [7]DailyStats {
+// WeekStats returns DailyStats for each of the 7 days to now's (index 0 =
+// 6 days before, 6 = now's day).
+func (s *Store) WeekStats(now time.Time) [7]DailyStats {
 	var week [7]DailyStats
-	now := time.Now()
 	dateIndex := make(map[string]int)
 	for i := 0; i < 7; i++ {
 		week[i].Date = now.AddDate(0, 0, i-6).Format(dateFmt)
@@ -245,30 +268,36 @@ func (s *Store) TotalXP() int {
 	return total
 }
 
-// RecentAccuracy is the share of right answers, in percent, over about the
-// last n answers (whole sessions, newest first), and how many that was.
-func (s *Store) RecentAccuracy(n int) (pct, answered int) {
+// RecentAnswers counts the right answers over about the last n answers
+// (whole sessions, newest first), and how many that was.
+func (s *Store) RecentAnswers(n int) (right, answered int) {
 	recs := s.readSessions() // in file-name order, oldest first
 	correct := 0
 	for i := len(recs) - 1; i >= 0 && answered < n; i-- {
 		answered += recs[i].Answers
 		correct += recs[i].Correct
 	}
-	if answered == 0 {
-		return 0, 0
-	}
-	return correct * 100 / answered, answered
+	return correct, answered
 }
 
 // MissedSince lists the cards answered wrong on or after day from (each
 // once, most recent sessions last), for a boss made of the learner's own
 // mistakes.
 func (s *Store) MissedSince(from time.Time) []string {
-	start := from.Format(dateFmt)
+	return s.MissedBetween(from, time.Time{})
+}
+
+// MissedBetween is MissedSince up to, not including, day to; a zero to has
+// no end.
+func (s *Store) MissedBetween(from, to time.Time) []string {
+	start, end := from.Format(dateFmt), ""
+	if !to.IsZero() {
+		end = to.Format(dateFmt)
+	}
 	seen := map[string]bool{}
 	var out []string
 	for _, rec := range s.readSessions() {
-		if rec.Date < start {
+		if rec.Date < start || end != "" && rec.Date >= end {
 			continue
 		}
 		for _, id := range rec.Missed {

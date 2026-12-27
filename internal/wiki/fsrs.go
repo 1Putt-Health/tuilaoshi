@@ -164,8 +164,20 @@ func (s *Store) memory(id string) (fsrsMemory, error) {
 	return m, nil
 }
 
+// SetScheduler sets how reviews are spaced: SchedulerFSRS, or the classic
+// scheduler for anything else. It's safe while reviews are recorded.
+func (s *Store) SetScheduler(name string) { s.fsrs.Store(name == SchedulerFSRS) }
+
+// Scheduler is how reviews are spaced: SchedulerFSRS or SchedulerClassic.
+func (s *Store) Scheduler() string {
+	if s.useFSRS() {
+		return SchedulerFSRS
+	}
+	return SchedulerClassic
+}
+
 // useFSRS reports whether the store schedules with FSRS.
-func (s *Store) useFSRS() bool { return s.Scheduler == SchedulerFSRS }
+func (s *Store) useFSRS() bool { return s.fsrs.Load() }
 
 // CompareSchedulers replays the whole review log through both schedulers
 // and counts, for each, the reviewed words that would be due in the next
@@ -175,7 +187,7 @@ func (s *Store) CompareSchedulers(now time.Time, days int) (classic, fsrs int, e
 	if err != nil {
 		return 0, 0, err
 	}
-	rows, err := db.Query(`SELECT card_id, at, rating FROM reviews ORDER BY card_id, at, id`)
+	rows, err := db.Query(`SELECT card_id, at, rating FROM reviews ORDER BY card_id, julianday(at), id`)
 	if err != nil {
 		return 0, 0, fmt.Errorf("replay reviews: %w", err)
 	}

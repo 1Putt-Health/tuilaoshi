@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/therealsiege/tuilaoshi/internal/journey"
 	"github.com/therealsiege/tuilaoshi/internal/ui"
 	"github.com/therealsiege/tuilaoshi/internal/ui/imgview"
@@ -49,8 +52,8 @@ func (m Model) renderBestiary() string {
 		}
 
 		name := fmt.Sprintf("%s %s  %s", mark, entry.Name, entry.English)
-		if i == cursor {
-			left.WriteString(ui.SelectedStyle.Render(" > " + name))
+		if i == cursor { // marked ▸, which the app keeps in view in a short window
+			left.WriteString(ui.SelectedStyle.Render(" ▸ " + name))
 		} else {
 			left.WriteString("   " + name)
 		}
@@ -71,28 +74,40 @@ func (m Model) renderBestiary() string {
 	}
 
 	// Title / epithet
+	// The detail text fits what the window leaves beside the list: the
+	// list's column, the separator and two spaces in (44 at most).
+	textW := 44
+	if m.width > 0 {
+		textW = min(textW, max(m.width-bestiaryListWidth-3-2-1, 16))
+	}
+
 	right.WriteString("  ")
 	right.WriteString(ui.ChineseStyle.Render(selected.Title))
-	right.WriteString("  ")
-	right.WriteString(ui.MutedStyle.Render(selected.TitleEng))
+	if lipgloss.Width(selected.Title+"  "+selected.TitleEng) <= textW {
+		right.WriteString("  " + ui.MutedStyle.Render(selected.TitleEng))
+	} else { // the epithet under the name when they don't fit side by side
+		for _, l := range ui.WrapDisplay(selected.TitleEng, textW) {
+			right.WriteString("\n  " + ui.MutedStyle.Render(l))
+		}
+	}
 	right.WriteString("\n\n")
 
 	// Origin
 	right.WriteString(ui.SubtitleStyle.Render("  Origin"))
 	right.WriteString("\n")
-	right.WriteString("  " + ui.MutedStyle.Render(ui.WrapText(selected.Origin, 44)))
+	right.WriteString(indentLines(ui.MutedStyle.Render(ui.WrapText(selected.Origin, textW))))
 	right.WriteString("\n\n")
 
 	// Powers
 	right.WriteString(ui.SubtitleStyle.Render("  Powers"))
 	right.WriteString("\n")
-	right.WriteString("  " + ui.MutedStyle.Render(ui.WrapText(selected.Powers, 44)))
+	right.WriteString(indentLines(ui.MutedStyle.Render(ui.WrapText(selected.Powers, textW))))
 	right.WriteString("\n\n")
 
 	// Weakness
 	right.WriteString(ui.SubtitleStyle.Render("  Weakness"))
 	right.WriteString("\n")
-	right.WriteString("  " + ui.MutedStyle.Render(ui.WrapText(selected.Weakness, 44)))
+	right.WriteString(indentLines(ui.MutedStyle.Render(ui.WrapText(selected.Weakness, textW))))
 	right.WriteString("\n\n")
 
 	// Chapter
@@ -106,7 +121,7 @@ func (m Model) renderBestiary() string {
 	rightLines := strings.Split(strings.TrimRight(right.String(), "\n"), "\n")
 
 	// Fixed left column width for alignment.
-	leftWidth := 36
+	leftWidth := bestiaryListWidth
 
 	maxLines := len(leftLines)
 	if len(rightLines) > maxLines {
@@ -132,7 +147,7 @@ func (m Model) renderBestiary() string {
 	}
 
 	b.WriteString("\n")
-	b.WriteString(ui.HelpStyle.Render("  ↑↓/jk: scroll demons | tab/←→: switch tabs | esc: dashboard"))
+	b.WriteString(ui.HelpStyle.Render(ui.WrapIndent("↑↓/jk: scroll demons | tab/←→: switch tabs | esc: dashboard", m.width)))
 
 	return b.String()
 }
@@ -146,4 +161,20 @@ func (m Model) renderStageWords() string {
 	}
 	w := m.state.StageWords
 	return ui.MutedStyle.Render(fmt.Sprintf("  Words: %s · %d/%d learned", s.Words.Name, w.Learned, w.Total)) + "\n"
+}
+
+// bestiaryListWidth is how wide the bestiary's list of demons is.
+const bestiaryListWidth = 36
+
+// padToWidth pads styled s with spaces to take width columns, cutting it
+// with an ellipsis when it is wider: escapes take none, and a Chinese
+// character two.
+func padToWidth(s string, width int) string {
+	s = ansi.Truncate(s, width, "…")
+	return s + strings.Repeat(" ", max(width-lipgloss.Width(s), 0))
+}
+
+// indentLines puts every line of text two spaces in.
+func indentLines(text string) string {
+	return "  " + strings.ReplaceAll(text, "\n", "\n  ")
 }

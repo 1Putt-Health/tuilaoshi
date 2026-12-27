@@ -15,6 +15,7 @@ func TestScenesAreCompleteAndSpokenByPartyMembers(t *testing.T) {
 	for _, c := range content.Companions {
 		joined[c.Name] = c.Stage
 	}
+	joined["孙悟空"] = 1 // chapters 1 to 4 tell his own story, from before the road
 	for _, sc := range content.Story.Scenes {
 		if TribulationAt(sc.Stage) == nil {
 			t.Errorf("scene %q is for stage %d, which doesn't exist", sc.Title, sc.Stage)
@@ -131,5 +132,29 @@ func TestEpisodesAreGlossedByRealWiki(t *testing.T) {
 		if len(missing)*10 > len(words) {
 			t.Errorf("episode %s: %d of %d words have no gloss: %s", e.ID, len(missing), len(words), strings.Join(missing, " "))
 		}
+	}
+}
+
+// A fresh start over the shipped wiki has learned and mastered nothing:
+// a page's frontmatter interval schedules nothing (#634).
+func TestAFreshStartOverTheRealWikiHasLearnedNothing(t *testing.T) {
+	dir := filepath.Join("..", "..", "wiki")
+	if _, err := os.Stat(dir); err != nil || testing.Short() {
+		t.Skip("needs the wiki")
+	}
+	store := wiki.NewStore(dir)
+	store.Progress = t.TempDir() // never the real wiki's progress
+	pages, err := store.ListPages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := CountProgress(pages); c != (Counts{}) {
+		var learned []string
+		for _, p := range pages {
+			if p.Type == "character" && p.ReviewInterval >= content.Progression.LearningInterval {
+				learned = append(learned, p.Path)
+			}
+		}
+		t.Errorf("a fresh start counts %+v: %v", c, learned)
 	}
 }

@@ -71,6 +71,8 @@ func (s *Store) NewToday(now time.Time) (NewWordsToday, error) {
 
 // StudyAhead lets n more new words join today's reviews.
 func (s *Store) StudyAhead(n int, now time.Time) error {
+	s.editMu.Lock()
+	defer s.editMu.Unlock()
 	if n <= 0 {
 		return nil
 	}
@@ -107,7 +109,7 @@ func (s *Store) splitDeck(now time.Time) (studied, waiting []model.Card, today N
 		c.NextReview = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 		waiting = append(waiting, c)
 	}
-	ranks, err := s.newRanks()
+	ranks, err := s.newRanks(studied, waiting)
 	if err != nil {
 		return nil, nil, today, err
 	}
@@ -133,7 +135,10 @@ func (s *Store) splitDeck(now time.Time) (studied, waiting []model.Card, today N
 	return studied, waiting, today, nil
 }
 
-// firstReviewedToday counts the cards whose first review was today.
+// firstReviewedToday counts the new words learned today: cards whose first
+// review was today and had no interval before it. A card marked known or
+// kept from its page has a schedule but no review yet, and its first review
+// is no new word.
 func (s *Store) firstReviewedToday(now time.Time) (int, error) {
 	db, err := s.progress()
 	if err != nil {
@@ -141,7 +146,12 @@ func (s *Store) firstReviewedToday(now time.Time) (int, error) {
 	}
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	var n int
-	err = db.QueryRow(`SELECT count(*) FROM (SELECT min(at) AS first FROM reviews GROUP BY card_id) WHERE first >= ?`,
+	// A card's first review is the one with no answer before it by the
+	// clock: stamps carry different offsets, so they don't compare as text.
+	err = db.QueryRow(`SELECT count(*) FROM reviews r
+		WHERE r.interval_was = 0 AND julianday(r.at) >= julianday(?)
+		AND NOT EXISTS (SELECT 1 FROM reviews p WHERE p.card_id = r.card_id
+			AND (julianday(p.at) < julianday(r.at) OR (julianday(p.at) = julianday(r.at) AND p.id < r.id)))`,
 		start.Format(time.RFC3339)).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("new words today: %w", err)
@@ -151,24 +161,32 @@ func (s *Store) firstReviewedToday(now time.Time) (int, error) {
 
 // starterPages are learned first, in this order: the words an English
 // speaker meeting Chinese wants on day one.
-var starterPages = []string{"vocabulary/greetings.md", "vocabulary/numbers.md", "vocabulary/family.md"}
+var starterPages = []string{"vocabulary/greetings.md", "vocabulary/first-words.md", "vocabulary/numbers.md", "vocabulary/family.md"}
 
 // Pages the learner chose words for: kept from a reading, or from their
 // own frequency list. Their words come before the rest.
 var chosenPages = []string{sentencePage, frequencyPage}
 
-// newRank orders the new cards: words the learner chose, then by HSK
+// newRank orders the new cards: the words of the chapter being played (see
+// course.go), words the learner chose, then by HSK
 // level (HSK1 first, unlevelled last), the starter pages leading HSK1,
 // then vocabulary before characters before grammar. Ties keep the wiki's
 // order, which keeps a page's words in its table's order.
-type newRank struct{ level map[string]int }
+type newRank struct {
+	level map[string]int
+	order map[string]int // card ID -> its place, for the cards chapters move
+}
 
-func (s *Store) newRanks() (newRank, error) {
+func (s *Store) newRanks(studied, waiting []model.Card) (newRank, error) {
 	pages, err := s.ListPages()
 	if err != nil {
 		return newRank{}, err
 	}
-	r := newRank{level: make(map[string]int, len(pages))}
+	order, err := s.courseOrder(studied, waiting)
+	if err != nil {
+		return newRank{}, err
+	}
+	r := newRank{level: make(map[string]int, len(pages)), order: order}
 	for _, p := range pages {
 		r.level[p.Path] = levelRank(p.Level)
 	}
@@ -176,6 +194,9 @@ func (s *Store) newRanks() (newRank, error) {
 }
 
 func (r newRank) of(c model.Card) int {
+	if n, ok := r.order[c.ID]; ok {
+		return n
+	}
 	page, _, _ := strings.Cut(c.ID, "#")
 	if slices.Contains(chosenPages, page) {
 		return 0
@@ -236,11 +257,14 @@ func (s *Store) KeepPageReviews(now time.Time) (int, error) {
 		if introduced.IsZero() {
 			introduced = c.LastReviewed
 		}
-		next := c.NextReview
-		if next.IsZero() {
-			next = c.LastReviewed.AddDate(0, 0, max(c.ReviewInterval, 1))
+		// A page with no interval keeps one day, so its first review in the
+		// game logs a studied card's interval, not a new word's 0 (#889).
+		c.ReviewInterval = max(c.ReviewInterval, 1)
+		if c.NextReview.IsZero() {
+			c.NextReview = c.LastReviewed.AddDate(0, 0, c.ReviewInterval)
 		}
-		if !next.After(now) {
+		next := c.NextReview
+		if c.IsDue(now) { // by calendar day, as DueItems reads it
 			next = now.AddDate(0, 0, overdue/keptPerDay)
 			overdue++
 		}

@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"github.com/charmbracelet/lipgloss"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,7 @@ func dashboardFor(t *testing.T, width int) Model {
 	t.Helper()
 	store := uitest.Wiki(t, map[string]string{"characters/shu1.md": uitest.OverdueCharacter})
 	m := New(store, nil)
-	m.now = func() time.Time { return time.Date(2026, 11, 22, 9, 0, 0, 0, time.Local) } // fixes the day's bounties
+	m.now = func() time.Time { return time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC) } // fixes the day's bounties, in any zone
 	return m.SetSize(width, 40).Refresh()
 }
 
@@ -84,5 +85,41 @@ func TestPlusStudiesAhead(t *testing.T) {
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
 	if m.due != 1 || m.newToday.Left != 1 || !strings.Contains(uitest.Plain(m.renderToday()), "1 due (1 new)") {
 		t.Errorf("after +: %d due, %+v\n%s", m.due, m.newToday, m.renderToday())
+	}
+}
+
+// The new words that joined today's reviews are told that day only: camp
+// left open past midnight doesn't still claim them the next.
+func TestNewWordsJoinedAreToldTheDayTheyJoined(t *testing.T) {
+	m := busyWeek(t)
+	m.newWords = 5 // what this morning's refresh added
+	if m = m.Refresh(); !strings.Contains(m.View(), "+5 new words") {
+		t.Fatalf("the same day, the words that joined aren't told:\n%s", m.View())
+	}
+	m.now = func() time.Time { return gazetteMonday.AddDate(0, 0, 1) }
+	if m = m.Refresh(); strings.Contains(m.View(), "+5 new words") {
+		t.Errorf("the next day still tells yesterday's new words:\n%s", m.View())
+	}
+}
+
+// A long next step wraps inside the window, each line under the first
+// word of the step, whatever the key's width.
+func TestALongStartHereWrapsUnderItsText(t *testing.T) {
+	m := dashboardFor(t, 80)
+	m.due = 10789 // "a  Check your level first: …", past 80 columns on one line
+	lines := strings.Split(uitest.Plain(m.renderStartHere()), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("a long step isn't wrapped: %q", lines)
+	}
+	at := strings.Index(lines[0], "Check")
+	for _, l := range lines {
+		if w := lipgloss.Width(l); w > 80 {
+			t.Errorf("a %d-column line in an 80-column window: %q", w, l)
+		}
+	}
+	for _, l := range lines[1:] {
+		if lipgloss.Width(l)-lipgloss.Width(strings.TrimLeft(l, " ")) != lipgloss.Width(lines[0][:at]) {
+			t.Errorf("%q isn't under the step's text:\n%s", l, strings.Join(lines, "\n"))
+		}
 	}
 }

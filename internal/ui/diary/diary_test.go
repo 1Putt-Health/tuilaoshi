@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/therealsiege/tuilaoshi/internal/journey"
 	"github.com/therealsiege/tuilaoshi/internal/ui/uitest"
@@ -87,14 +88,13 @@ func TestWithoutClaudeTheDiarySaysWhy(t *testing.T) {
 
 const entry = "今天我们走了很远的路。"
 
-// sent is a diary whose entry is with Claude, its grade in the command.
-func sent(t *testing.T) (Model, tea.Cmd) {
+// send types an entry and presses enter, returning the grader's call unrun.
+func send(t *testing.T, m Model, text string) (Model, tea.Cmd) {
 	t.Helper()
-	m := diaryWith(t, 2)
-	m.input.SetValue(entry)
+	m.input.SetValue(text)
 	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if cmd == nil {
-		t.Fatal("not sent")
+		t.Fatal("enter didn't send the entry")
 	}
 	return m, cmd
 }
@@ -106,6 +106,12 @@ func kept(t *testing.T, m Model) string {
 		t.Fatalf("entries %+v %v", entries, err)
 	}
 	return entries[0].Date + " " + entries[0].Text
+}
+
+// sent is a diary whose entry is with Claude, its grade in the command.
+func sent(t *testing.T) (Model, tea.Cmd) {
+	t.Helper()
+	return send(t, diaryWith(t, 2), entry)
 }
 
 func TestAnEntryIsKeptAsItWasGraded(t *testing.T) {
@@ -145,4 +151,49 @@ func TestAnEntryIsKeptAsItWasGraded(t *testing.T) {
 			t.Errorf("kept in another journey's diary: %+v %v", entries, err)
 		}
 	})
+}
+
+// The entry kept is the one the master read, not what the box holds when
+// the grade comes back.
+func TestTheDiaryKeepsTheTextThatWasGraded(t *testing.T) {
+	m, cmd := send(t, diaryWith(t, 2), "今天走了很远。")
+	m.input.SetValue("今天走了很远。改了")
+	m, _ = m.Update(cmd())
+	if len(m.entries) != 1 || m.entries[0].Text != "今天走了很远。" {
+		t.Fatalf("kept %+v, want the text that was sent", m.entries)
+	}
+}
+
+// A grade that comes back after the diary was left and opened again keeps
+// the entry it graded, once: the entry can't be sent again while it is read.
+func TestALateGradeKeepsItsEntryOnce(t *testing.T) {
+	m, first := send(t, diaryWith(t, 2), "今天走了很远。")
+	m, _ = m.Refresh()
+	m.input.SetValue("今天下雨了。")
+	if _, again := m.Update(tea.KeyMsg{Type: tea.KeyEnter}); again != nil {
+		t.Fatal("sent again while the first entry was being read")
+	}
+	grade := first()
+	m, _ = m.Update(grade)
+	m, _ = m.Update(grade)
+	entries, err := m.store.Diary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Text != "今天走了很远。" {
+		t.Fatalf("diary holds %+v, want the first entry once", entries)
+	}
+}
+
+// The note under the entry wraps inside the window, two spaces in.
+func TestTheDiaryNoteFitsTheWindow(t *testing.T) {
+	m, _ := diaryWith(t, 2).SetSize(80, 40).Refresh()
+	m.grader = nil
+	m.input.SetValue("今天下雨了。")
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	for _, l := range strings.Split(uitest.Plain(m.View()), "\n") {
+		if lipgloss.Width(l) > 80 {
+			t.Errorf("a %d-column line in an 80-column window: %q", lipgloss.Width(l), l)
+		}
+	}
 }

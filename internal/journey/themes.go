@@ -60,7 +60,7 @@ func (t Theme) Matches(c model.Card, page model.Page) bool {
 		}
 	}
 	// A page's radical reads like "氵 (water)" or "扌(hand)": match its first character.
-	if r := []rune(page.Radical); len(r) > 0 && contains(t.Radicals, string(r[0])) {
+	if r := []rune(page.Radical); len(r) > 0 && containsRadical(t.Radicals, string(r[0])) {
 		return true
 	}
 	for _, ch := range t.Contains {
@@ -95,8 +95,14 @@ func stageMaxLevel(n int) int { return min(6, 2+(n-1)/16) }
 
 // StageCards picks the words a stage's battle quizzes: its theme's words up
 // to the stage's HSK cap. With too few, it lifts the cap, then drops the
-// theme but keeps the cap, then uses every card.
+// theme but keeps the cap, then uses every card. A chapter with words of
+// its own (chapters.yaml) asks those, once enough are in cards.
 func StageCards(s Stage, pages []model.Page, cards []model.Card) []model.Card {
+	if ch := ChapterAt(s.Number); ch != nil {
+		if own := ch.own(cards); len(own) >= MinStageWords {
+			return own
+		}
+	}
 	byPath := map[string]model.Page{}
 	for _, p := range pages {
 		byPath[p.Path] = p
@@ -130,7 +136,8 @@ func hsk(level string) int {
 }
 
 // RadicalIndex maps each character with a page to its radical, written
-// "火 (fire)", for explaining words through their characters.
+// "火 (fire)" as its page has it, for explaining words through their
+// characters. Its family is radicalKey's (水 and 氵 are one).
 func RadicalIndex(pages []model.Page) map[string]string {
 	idx := map[string]string{}
 	for _, p := range pages {

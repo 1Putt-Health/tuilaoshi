@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/therealsiege/tuilaoshi/internal/model"
 )
 
 func TestTheCoreReviewsACard(t *testing.T) {
@@ -56,9 +58,11 @@ func TestCampGathersTheNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got struct {
-		Party []string `json:"party"`
-		Term  string   `json:"term"`
-		Stage *struct {
+		Party     []string `json:"party"`
+		Term      string   `json:"term"`
+		RankLevel *int     `json:"rankLevel"`
+		Bosses    *int     `json:"bosses"`
+		Stage     *struct {
 			Number int    `json:"number"`
 			Region string `json:"region"`
 		} `json:"stage"`
@@ -71,6 +75,10 @@ func TestCampGathersTheNumbers(t *testing.T) {
 	}
 	if len(got.Party) != 1 || got.Party[0] != "唐僧" {
 		t.Errorf("party = %v; a new pilgrim travels with Tang Sanzang alone", got.Party)
+	}
+	// The app chimes when either rises, as the Mac does.
+	if got.RankLevel == nil || got.Bosses == nil || *got.Bosses != 0 {
+		t.Errorf("camp = %s; want the rank's level and no bosses defeated yet", data)
 	}
 }
 
@@ -178,14 +186,14 @@ func TestFinishSessionCountsTowardTheStreak(t *testing.T) {
 	if err := c.FinishSession("review", time.Now().Add(-time.Minute).Unix(), "[]"); err != nil {
 		t.Fatal(err)
 	}
-	if c.store.Streak() != 0 {
+	if c.store.Streak(time.Now()) != 0 {
 		t.Fatal("an empty session shouldn't count")
 	}
 	if err := c.FinishSession("review", time.Now().Add(-time.Minute).Unix(), `[{"id":"characters/shu1.md","correct":true,"rating":2}]`); err != nil {
 		t.Fatal(err)
 	}
-	if c.store.Streak() != 1 {
-		t.Errorf("streak = %d after a session today, want 1", c.store.Streak())
+	if c.store.Streak(time.Now()) != 1 {
+		t.Errorf("streak = %d after a session today, want 1", c.store.Streak(time.Now()))
 	}
 	if err := c.FinishSession("battle", 0, `[{"id":"x","correct":true}]`); err == nil {
 		t.Error("an unknown session kind should be refused")
@@ -331,8 +339,8 @@ func TestSettingsKeepTheMacsOwnAndSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Speech || got.ReviewChunk != 30 || got.Scheduler != "fsrs" || got.Portraits != "small" || c.store.Scheduler != "fsrs" {
-		t.Errorf("settings = %+v (store scheduler %q)", got, c.store.Scheduler)
+	if got.Speech || got.ReviewChunk != 30 || got.Scheduler != "fsrs" || got.Portraits != "small" || c.store.Scheduler() != "fsrs" {
+		t.Errorf("settings = %+v (store scheduler %q)", got, c.store.Scheduler())
 	}
 	dir := t.TempDir()
 	if err := c.Export(dir); err != nil {
@@ -391,5 +399,35 @@ func TestSpiderWeb(t *testing.T) {
 	cards, err := c.WalkWeb("书")
 	if err != nil || strings.Count(cards, `"id"`) != 3 {
 		t.Errorf("walk = %s, %v", cards, err)
+	}
+}
+
+// Settings saved whose re-reading fails still take their scheduler at
+// once, and the save isn't reported as failed.
+func TestSavedSettingsTakeTheirSchedulerWhenTheRereadFails(t *testing.T) {
+	c, err := Open(fixtureWiki(t), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close() //nolint:errcheck // test
+	run := onProgress(t, c)
+	for _, on := range []string{"INSERT", "UPDATE"} { // every save is an upsert
+		run(`CREATE TRIGGER spoil_` + on + ` AFTER ` + on + ` ON docs WHEN NEW.name = 'settings.yaml' BEGIN UPDATE docs SET body = '[' WHERE name = 'settings.yaml'; END`)
+	}
+	if err := c.SaveSettings(`{"speech":true,"effects":true,"toneColours":true,"reviewChunk":20,"newWords":10,"difficulty":"adaptive","scheduler":"fsrs"}`); err != nil {
+		t.Errorf("a save that was written: %v", err)
+	}
+	if c.store.Scheduler() != "fsrs" {
+		t.Errorf("store scheduler %q after choosing fsrs", c.store.Scheduler())
+	}
+}
+
+// A card tells the app its kind, so the typed modes can leave a grammar
+// pattern out.
+func TestACardSaysItsKind(t *testing.T) {
+	for kind, want := range map[model.CardType]string{model.CardCharacter: "character", model.CardGrammar: "grammar"} {
+		if got := toCard(model.Card{ID: "x", Type: kind}).Kind; got != want {
+			t.Errorf("%s: kind %q", kind, got)
+		}
 	}
 }

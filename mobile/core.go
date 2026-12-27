@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/therealsiege/tuilaoshi/internal/bonds"
+	campnews "github.com/therealsiege/tuilaoshi/internal/camp"
 	"github.com/therealsiege/tuilaoshi/internal/episode"
 	"github.com/therealsiege/tuilaoshi/internal/fight"
 	"github.com/therealsiege/tuilaoshi/internal/forge"
 	"github.com/therealsiege/tuilaoshi/internal/journey"
+	"github.com/therealsiege/tuilaoshi/internal/lookup"
 	"github.com/therealsiege/tuilaoshi/internal/model"
 	"github.com/therealsiege/tuilaoshi/internal/remote"
 	"github.com/therealsiege/tuilaoshi/internal/road"
@@ -33,16 +35,29 @@ type Core struct {
 	event *openEvent // an event or crossing being met (see trail.go)
 	plot  *openPlot  // demons overheard plotting
 	gate  *road.Gate // the grammar gate being taken (see gate.go)
+	line  *road.Line // the scribe's line being written (see chapter.go)
 
-	battle *fight.Run // the battle being fought (see battle.go)
-	forced bool       // every step onto wild ground meets a soldier (UI tests)
-	graded bool       // signed in: gates end with a typed round Claude grades (SetGrading)
-	tests  checks     // the level check and mock test (see assess.go)
+	battle    *fight.Run // the battle being fought (see battle.go)
+	forced    bool       // every step onto wild ground meets a soldier (UI tests)
+	bossFirst bool       // every stage battle opens on its demon (UI tests)
+	demon     *int       // the villager every new mystery's demon is (UI tests, SetRumourDemon); nil: chosen at random
+	graded    bool       // signed in: gates end with a typed round Claude grades (SetGrading)
+	tests     checks     // the level check and mock test (see assess.go)
 
-	talk        *bonds.Talk  // a conversation with a companion (see party.go)
-	duel        *bonds.Duel  // an idiom-chain duel (see duel.go)
-	forge       *forge.Round // a round of the forge (see forge.go)
-	forgeSample bool         // the forge works the sample's characters (UI tests)
+	talk        *bonds.Talk               // a conversation with a companion (see party.go)
+	talkWaits   *bonds.Talk               // the conversation waiting for Claude's answer
+	duelWaits   *bonds.Duel               // the duel waiting for Claude's move (see duel.go)
+	duel        *bonds.Duel               // an idiom-chain duel (see duel.go)
+	sparsEnded  map[string]bool           // spars saved, left or finished, by sparKey (see spar.go)
+	sparsOwed   map[string]*campnews.Duel // ended spars with something not yet saved
+	forge       *forge.Round              // a round of the forge (see forge.go)
+	forgeWaits  *forge.Round              // the round waiting for Claude's parts
+	forgeSample bool                      // the forge works the sample's characters (UI tests)
+
+	forgotten map[string]bool // cards marked unknown in the text being read, by ID (see reading.go)
+
+	hearing *campnews.Hearing // a told chapter's questions being answered (see hearing.go)
+	lookup  []lookup.Entry    // the wiki's pages for Look up, indexed once (see lookup.go)
 }
 
 // Open opens the wiki in wikiDir (the app bundle's copy, read-only) with
@@ -53,11 +68,13 @@ func Open(wikiDir, progressDir string) (*Core, error) {
 	s.Progress = progressDir
 	s.Pages = filepath.Join(progressDir, "pages") // the bundled wiki is read-only
 	s.Content = contentDir(progressDir)           // courses downloaded from the server, over the bundle's
+	s.Fixed = true                                // pages change only through the store or a download
+	s.Course = journey.Course()
 	set, err := s.Settings()
 	if err != nil {
 		return nil, fmt.Errorf("open progress: %w", err)
 	}
-	s.Scheduler = set.Scheduler
+	s.SetScheduler(set.Scheduler)
 	return &Core{store: s, progress: progressDir}, nil
 }
 
@@ -65,7 +82,7 @@ func Open(wikiDir, progressDir string) (*Core, error) {
 // iCloud Drive folder), then writes this device's progress to root/name,
 // the same format the Mac's TUILAOSHI_SYNC_DIR uses.
 func (c *Core) Sync(root, name string) error {
-	defer c.forgetRoad() // the merge may move the pilgrim
+	defer c.reloadRoad() // the merge may move the pilgrim
 	return c.store.Sync(root, name)
 }
 
@@ -86,11 +103,12 @@ type card struct {
 	Next     string   `json:"next,omitempty"`
 	Cloze    string   `json:"cloze,omitempty"` // an example with the word blanked, for sentence mode
 	Sentence string   `json:"sentence,omitempty"`
-	New      bool     `json:"new,omitempty"` // a new word, first seen today: show its pinyin
+	New      bool     `json:"new,omitempty"`  // a new word, first seen today: show its pinyin
+	Kind     string   `json:"kind,omitempty"` // character, vocabulary or grammar (whose Chinese is a pattern)
 }
 
 func toCard(c model.Card) card {
-	out := card{ID: c.ID, Chinese: c.Chinese, Pinyin: c.Pinyin, English: c.English, Examples: c.Examples, Interval: c.ReviewInterval, New: c.New}
+	out := card{ID: c.ID, Chinese: c.Chinese, Pinyin: c.Pinyin, English: c.English, Examples: c.Examples, Interval: c.ReviewInterval, New: c.New, Kind: string(c.Type)}
 	if !c.NextReview.IsZero() {
 		out.Next = wiki.FormatDate(c.NextReview)
 	}
@@ -109,14 +127,16 @@ func (c *Core) DueCount() (int, error) {
 	return len(due), err
 }
 
-// DueCards returns up to limit due cards as a JSON list.
+// DueCards returns up to limit due cards as a JSON list; a limit below 1
+// returns none.
 func (c *Core) DueCards(limit int) (string, error) {
 	due, err := wiki.DueItems(c.store, time.Now())
 	if err != nil {
 		return "", err
 	}
-	out := make([]card, 0, min(limit, len(due)))
-	for _, d := range due[:min(limit, len(due))] {
+	n := max(0, min(limit, len(due)))
+	out := make([]card, 0, n)
+	for _, d := range due[:n] {
 		out = append(out, toCard(d))
 	}
 	data, err := json.Marshal(out)
@@ -202,7 +222,9 @@ type camp struct {
 	Yuanbao  int        `json:"yuanbao"`
 	Rank     string     `json:"rank"`
 	RankEN   string     `json:"rankEnglish"`
+	RankN    int        `json:"rankLevel"` // rises with the rank; a mastered word failed can lower it
 	Level    int        `json:"level"`
+	Bosses   int        `json:"bosses"` // bosses defeated
 	Learned  int        `json:"learned"`
 	Mastered int        `json:"mastered"`
 	Stage    *campStage `json:"stage,omitempty"`
@@ -225,11 +247,12 @@ type campStage struct {
 // the purse, rank and level, the stage being worked on, who has joined the
 // party, and today's solar term.
 func (c *Core) Camp() (string, error) {
-	due, err := wiki.DueItems(c.store, time.Now())
+	now := time.Now()
+	due, err := wiki.DueItems(c.store, now)
 	if err != nil {
 		return "", err
 	}
-	today, err := c.store.NewToday(time.Now())
+	today, err := c.store.NewToday(now)
 	if err != nil {
 		return "", err
 	}
@@ -247,10 +270,15 @@ func (c *Core) Camp() (string, error) {
 	}
 	term, _ := journey.TermOn(time.Now())
 	out := camp{
-		Due: len(due), NewLeft: today.Left, Waiting: today.Waiting, Streak: c.store.Streak(), Tongqian: purse.Tongqian, Yuanbao: purse.Yuanbao,
-		Rank: state.Rank.Name, RankEN: state.Rank.English, Level: state.Level.N,
+		Due: len(due), NewLeft: today.Left, Waiting: today.Waiting, Streak: c.store.Streak(now), Tongqian: purse.Tongqian, Yuanbao: purse.Yuanbao,
+		Rank: state.Rank.Name, RankEN: state.Rank.English, RankN: state.Rank.Level, Level: state.Level.N,
 		Learned: state.Counts.Learned, Mastered: state.Counts.Mastered,
 		Party: []string{}, Term: term.Name, TermEN: term.English,
+	}
+	for _, b := range state.Bosses {
+		if b.Defeated {
+			out.Bosses++
+		}
 	}
 	for _, p := range journey.Party(cleared) {
 		if p.Unlocked {
@@ -304,7 +332,7 @@ func SignInWithApple(server, identityToken, device string) (string, error) {
 func (c *Core) SyncWithServer(server, token, device string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	defer c.forgetRoad() // the merge may move the pilgrim
+	defer c.reloadRoad() // the merge may move the pilgrim
 	return remote.Client{Base: server, Token: token}.Sync(ctx, c.store, device)
 }
 

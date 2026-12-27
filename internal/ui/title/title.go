@@ -5,6 +5,7 @@ package title
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,7 @@ type Model struct {
 	confirm bool // d pressed once on the load list: d again deletes
 	name    input.Model
 	now     func() time.Time
+	started bool // a journey was chosen: keys wait for the app to switch, and Refresh
 
 	width, height int
 	loadErr       error
@@ -75,7 +77,17 @@ func (m Model) Typing() bool { return m.screen == screenName }
 
 // Refresh lists the saved journeys and builds the menu from them.
 func (m Model) Refresh() Model {
+	picked := ""
+	if m.pick < len(m.saves) {
+		picked = m.saves[m.pick].ID
+	}
 	m.saves, m.loadErr = m.store.Saves()
+	// The cursor stays on its choice, or goes to New once that's gone; a
+	// first menu starts at the top.
+	was := choice(-1)
+	if m.cursor < len(m.menu) {
+		was = m.menu[m.cursor]
+	}
 	m.menu = nil
 	if len(m.saves) > 0 {
 		m.menu = append(m.menu, choiceContinue)
@@ -85,15 +97,26 @@ func (m Model) Refresh() Model {
 		m.menu = append(m.menu, choiceLoad)
 	}
 	m.menu = append(m.menu, choiceQuit)
-	m.cursor = min(m.cursor, len(m.menu)-1)
+	switch m.cursor = slices.Index(m.menu, was); {
+	case m.cursor >= 0:
+	case was < 0:
+		m.cursor = 0
+	default:
+		m.cursor = slices.Index(m.menu, choiceNew)
+	}
+	// The load list's pick stays on its journey when the list comes back
+	// in a new order (played journeys sort first).
+	if i := slices.IndexFunc(m.saves, func(s wiki.SaveInfo) bool { return s.ID == picked }); i >= 0 {
+		m.pick = i
+	}
 	m.pick = min(m.pick, max(len(m.saves)-1, 0))
-	m.screen, m.confirm = screenMenu, false
+	m.screen, m.confirm, m.started = screenMenu, false, false
 	return m
 }
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	k, ok := msg.(tea.KeyMsg)
-	if !ok {
+	if !ok || m.started { // a key pressed before the app switches doesn't choose again
 		return m, nil
 	}
 	switch m.screen {
@@ -122,7 +145,7 @@ func (m Model) choose(c choice) (Model, tea.Cmd) {
 	case choiceNew:
 		m.screen = screenName
 		m.name.Reset()
-		m.name.SetPlaceholder(fmt.Sprintf("第%d次西行  (enter for this name)", len(m.saves)+1))
+		m.name.SetPlaceholder(m.defaultName() + "  (enter for this name)")
 		return m, m.name.Focus()
 	case choiceLoad:
 		m.screen, m.confirm = screenLoad, false
@@ -131,12 +154,24 @@ func (m Model) choose(c choice) (Model, tea.Cmd) {
 	return m, tea.Quit
 }
 
+// defaultName is 第N次西行 for the first N from the number of journeys
+// on that no journey is already called.
+func (m Model) defaultName() string {
+	for n := len(m.saves) + 1; ; n++ {
+		name := fmt.Sprintf("第%d次西行", n)
+		if !slices.ContainsFunc(m.saves, func(s wiki.SaveInfo) bool { return s.Name == name }) {
+			return name
+		}
+	}
+}
+
 // use starts playing a saved journey.
 func (m Model) use(id string) (Model, tea.Cmd) {
 	if err := m.store.UseSave(id, m.now()); err != nil {
 		m.loadErr = err
 		return m, nil
 	}
+	m.started = true
 	return m, started
 }
 
@@ -148,12 +183,13 @@ func (m Model) updateName(k tea.KeyMsg) (Model, tea.Cmd) {
 	case k.Type == tea.KeyEnter && !m.name.Composing():
 		name := strings.TrimSpace(m.name.Value())
 		if name == "" {
-			name = fmt.Sprintf("第%d次西行", len(m.saves)+1)
+			name = m.defaultName()
 		}
 		if _, err := m.store.NewSave(name, m.now()); err != nil {
 			m.loadErr = err
 			return m, nil
 		}
+		m.started = true
 		return m, started
 	}
 	var cmd tea.Cmd

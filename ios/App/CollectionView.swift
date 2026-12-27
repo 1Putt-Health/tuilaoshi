@@ -18,6 +18,8 @@ struct CardCollection: Decodable, Equatable, Sendable {
         let reward: String
         let complete: Bool
         let claimed: Bool
+        let owed: Int?       // characters mastered since the claim
+        let owedPay: String?
         let members: [Member]
         let more: Int?
     }
@@ -69,8 +71,8 @@ struct ShrineShelf: Decodable, Equatable, Sendable {
 
 extension Engine {
     func collection() async throws -> CardCollection { try await decode(CardCollection.self) { h, e in h.core.collection(e) } }
-    func claimSet(tab: Int, index: Int) async throws -> CardCollection {
-        try await decode(CardCollection.self) { h, e in h.core.claimSet(tab, i: index, error: e) }
+    func claimSet(tab: Int, id: String) async throws -> CardCollection {
+        try await decode(CardCollection.self) { h, e in h.core.claimSet(tab, setID: id, error: e) }
     }
     func shrine() async throws -> ShrineShelf { try await decode(ShrineShelf.self) { h, e in h.core.shrine(e) } }
     func shrineAct(_ id: String) async throws -> ShrineShelf { try await decode(ShrineShelf.self) { h, e in h.core.shrineAct(id, error: e) } }
@@ -121,7 +123,7 @@ struct CollectionScreen: View {
                 ForEach(Array(book.tabs[tab].sets.enumerated()), id: \.element.id) { i, s in
                     setSection(s, index: i)
                 }
-            } else if failed == nil {
+            } else if book == nil && failed == nil { // a paid claim can come back with no sets: its note says why
                 ProgressView()
             }
         }
@@ -181,12 +183,16 @@ struct CollectionScreen: View {
 
     private func claimButton(_ s: CardCollection.CardSet, index: Int) -> some View {
         Button {
-            Task { await load { try await engine.claimSet(tab: tab, index: index) } }
+            Task { await load { try await engine.claimSet(tab: tab, id: s.id) } }
         } label: {
-            Label(s.claimed ? "Claimed" : s.complete ? "Claim \(s.reward)" : "\(s.total - s.have) more to complete",
-                  systemImage: s.claimed ? "checkmark.seal.fill" : s.complete ? "star.fill" : "circle.dashed")
+            if let n = s.owed, n > 0 {
+                Label("Claim \(n) new: \(s.owedPay ?? "")", systemImage: "star.fill")
+            } else {
+                Label(s.claimed ? "Claimed" : s.complete ? "Claim \(s.reward)" : "\(s.total - s.have) more to complete",
+                      systemImage: s.claimed ? "checkmark.seal.fill" : s.complete ? "star.fill" : "circle.dashed")
+            }
         }
-        .tint(s.claimed ? Theme.jade : s.complete ? Theme.ochre : Theme.slate)
+        .tint((s.owed ?? 0) > 0 ? Theme.ochre : s.claimed ? Theme.jade : s.complete ? Theme.ochre : Theme.slate)
         .accessibilityIdentifier("collection.claim.\(tab).\(index)")
     }
 
@@ -226,12 +232,20 @@ struct ShrineScreen: View {
                 }
             } else if let failed {
                 Text(failed).foregroundStyle(Theme.cinnabar)
+                    .accessibilityIdentifier("shrine.failed")
             } else {
                 ProgressView()
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let note = shelf?.note {
+            // A purchase that fails shows here, over the open shelf.
+            if shelf != nil, let failed {
+                Text(failed).font(.callout).foregroundStyle(Theme.cinnabar)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(.bar)
+                    .accessibilityIdentifier("shrine.failed")
+            } else if let note = shelf?.note {
                 Text(note).font(.callout).foregroundStyle(shelf?.noteErr == true ? Theme.cinnabar : Theme.jade)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
@@ -240,7 +254,7 @@ struct ShrineScreen: View {
             }
         }
         .navigationTitle("土地庙 Shrine")
-        .task { await load { try await engine.shrine() } }
+        .task { await load("Couldn't open the shrine") { try await engine.shrine() } }
     }
 
     private func slots(_ s: ShrineShelf) -> [String] {
@@ -267,7 +281,7 @@ struct ShrineScreen: View {
 
     private func item(_ g: ShrineShelf.Item) -> some View {
         Button {
-            Task { await load { try await engine.shrineAct(g.id) } }
+            Task { await load("Couldn't buy or put on \(g.english)") { try await engine.shrineAct(g.id) } }
         } label: {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -302,14 +316,14 @@ struct ShrineScreen: View {
         }
     }
 
-    private func load(_ get: () async throws -> ShrineShelf) async {
+    private func load(_ what: String, _ get: () async throws -> ShrineShelf) async {
         do {
             let s = try await get()
             if s.coins == true { Cue.coins.play() }
             shelf = s
             failed = nil
         } catch {
-            failed = "Couldn't open the shrine: \(error.localizedDescription)"
+            failed = "\(what): \(error.localizedDescription)"
         }
     }
 }

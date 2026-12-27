@@ -8,6 +8,7 @@ struct SessionView: View {
     @State private var drag = CGSize.zero
     @FocusState private var typing: Bool
     @State private var shadowing: Card?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 16) {
@@ -16,12 +17,24 @@ struct SessionView: View {
             } else if let error = session.error {
                 ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(error))
             } else if let card = session.card {
-                progress
-                face(card)
-                    .offset(x: drag.width)
-                    .rotationEffect(.degrees(drag.width / 25))
-                    .gesture(swipe, including: session.revealed ? .all : .subviews)
-                Spacer(minLength: 0)
+                // Scrolls at large text sizes, with the controls kept below
+                // it: Hard and Easy have no swipe (#893).
+                ScrollView {
+                    VStack(spacing: 16) {
+                        progress
+                        face(card)
+                            .offset(x: drag.width)
+                            .rotationEffect(.degrees(drag.width / 25))
+                            .gesture(swipe)
+                        if session.revealed {
+                            Text("Or swipe: right for good, left for again").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                if let note = session.saveNote {
+                    Text(note).font(.footnote).foregroundStyle(Theme.cinnabar).multilineTextAlignment(.center)
+                }
                 controls(card)
             } else {
                 summary
@@ -47,8 +60,8 @@ struct SessionView: View {
     @ViewBuilder
     private func face(_ card: Card) -> some View {
         VStack(spacing: 12) {
-            switch session.mode {
-            case .review, .recognition:
+            switch session.mode.asking(card) {
+            case .review, .recognition, .random:
                 if card.new == true && !session.revealed {
                     Text("New word").font(.caption.bold()).foregroundStyle(Theme.jade).accessibilityIdentifier("card.new")
                 }
@@ -90,7 +103,7 @@ struct SessionView: View {
         .padding()
         .background(.background.secondary, in: .rect(cornerRadius: 20))
         .contentShape(.rect)
-        .onTapGesture { if session.mode != .production { session.revealed = true } }
+        .onTapGesture { if session.mode.asking(card) != .production { session.revealed = true } }
         .id(card.id)
     }
 
@@ -129,10 +142,13 @@ struct SessionView: View {
             if showChinese { Text(card.chinese).font(.system(size: 48)) }
             Pinyin.coloured(card.pinyin).font(.title2.italic())
             Text(card.english).font(.title3).multilineTextAlignment(.center)
-            if let ex = card.examples?.first, session.mode != .sentence {
+            if let ex = card.examples?.first, session.mode.asking(card) != .sentence {
                 Text(ex.hasPrefix("- ") ? String(ex.dropFirst(2)) : ex).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            HStack(spacing: 20) {
+            // Stacked at accessibility sizes, where side by side they break
+            // mid-word ("Rea / d / alo / ud").
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 20))
+            row {
                 Button { Speaker.chinese(card.sentence ?? card.chinese) } label: {
                     Label("Read aloud", systemImage: "speaker.wave.2")
                 }
@@ -146,20 +162,26 @@ struct SessionView: View {
     @ViewBuilder
     private func controls(_ card: Card) -> some View {
         if session.revealed {
-            HStack(spacing: 8) {
-                rating("Again", 0, Theme.cinnabar)
-                rating("Hard", 1, Theme.ochre)
-                rating("Good", 2, Theme.jade)
-                rating("Easy", 3, Theme.slate)
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 8) { ratings(0...3) }
+            } else {
+                HStack(spacing: 8) { ratings(0...3) }
             }
-            Text("Or swipe: right for good, left for again").font(.caption).foregroundStyle(.secondary)
-        } else if session.mode == .production {
+        } else if session.mode.asking(card) == .production {
             Button("Check") { session.revealed = true; typing = false }
                 .buttonStyle(.borderedProminent).controlSize(.large)
         } else {
             Button("Show answer") { session.revealed = true }
                 .buttonStyle(.borderedProminent).controlSize(.large)
         }
+    }
+
+    private static let tints = [Theme.cinnabar, Theme.ochre, Theme.jade, Theme.slate]
+
+    /// Four in a row, or one column at accessibility text sizes, where four
+    /// in a row read "A…" / "G…" (#893).
+    private func ratings(_ values: ClosedRange<Int>) -> some View {
+        ForEach(Array(values), id: \.self) { rating(Self.ratings[$0], $0, Self.tints[$0]) }
     }
 
     private func rating(_ title: String, _ value: Int, _ tint: Color) -> some View {
@@ -170,15 +192,14 @@ struct SessionView: View {
         .accessibilityLabel(title)
     }
 
-    private var swipe: some Gesture {
-        DragGesture()
-            .onChanged { drag = $0.translation }
-            .onEnded { value in
-                let dx = value.translation.width
-                drag = .zero
-                guard session.revealed, abs(dx) > 100 else { return }
-                Task { await session.rate(dx > 0 ? 2 : 0) }
-            }
+    private var swipe: SidewaysPan {
+        SidewaysPan { dx in
+            drag = session.revealed ? CGSize(width: dx, height: 0) : .zero
+        } ended: { dx in
+            drag = .zero
+            guard session.revealed, abs(dx) > 100 else { return }
+            Task { await session.rate(dx > 0 ? 2 : 0) }
+        }
     }
 
     private var summary: some View {
@@ -188,13 +209,56 @@ struct SessionView: View {
         } description: {
             Text(session.answers.isEmpty
                  ? "No cards are due for this mode right now."
-                 : "\(right) of \(session.answers.count) remembered. They're saved, and camp is updated.")
+                 : "\(right) of \(session.answers.count) remembered. "
+                    + (!session.unsaved ? "They're saved, and camp is updated." : "Each answer is saved."))
+            if let note = session.saveNote { Text(note).foregroundStyle(Theme.cinnabar) }
         } actions: {
+            if session.saveNote != nil, session.unsaved {
+                Button("Try again") { Task { await session.finish() } }
+                    .buttonStyle(.bordered)
+                    .disabled(session.saving)
+                    .accessibilityIdentifier("study.saveAgain")
+            }
             if session.mode != .sentence {
                 Button("Study 10 more new words") { Task { await session.studyAhead() } }
                     .buttonStyle(.bordered)
+                    .disabled(session.saving)
                     .accessibilityIdentifier("study.ahead")
             }
+        }
+    }
+}
+
+/// A sideways pan for the card's swipe. It begins only when a drag is
+/// mostly horizontal, so up and down drags still scroll the screen: on
+/// iOS 18 a SwiftUI DragGesture inside a ScrollView takes them all (#893).
+struct SidewaysPan: UIGestureRecognizerRepresentable {
+    var changed: (CGFloat) -> Void
+    var ended: (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let dx = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .changed: changed(dx)
+        case .ended: ended(dx)
+        case .cancelled, .failed: changed(0)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y)
         }
     }
 }

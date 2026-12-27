@@ -38,6 +38,16 @@ func (c Counts) Have(n int) int {
 // Needed is how many more characters the stage needs before it opens.
 func (s Stage) Needed(c Counts) int { return max(0, s.Unlock-c.Have(s.Number)) }
 
+// Opens reports whether the learner has learned enough for t: the chapter
+// before's own words where it lists them, or enough characters. Either
+// will do, so a journey begun before chapters had words never closes.
+func (c Counts) Opens(t Tribulation) bool {
+	if ch := opener(t.Number); ch != nil && ch.short(c) == 0 {
+		return true
+	}
+	return c.Have(t.Number) >= t.Unlock
+}
+
 // Stages lays out all 81 stages for a learner with counts of characters
 // and cleared stages (tribulation number -> date).
 func Stages(counts Counts, cleared map[int]string) []Stage {
@@ -65,7 +75,7 @@ func Stages(counts Counts, cleared map[int]string) []Stage {
 		switch {
 		case won:
 			s.Status = StageCleared
-		case allBefore && counts.Have(t.Number) >= t.Unlock:
+		case allBefore && counts.Opens(t):
 			s.Status = StageOpen
 		}
 		allBefore = allBefore && won
@@ -86,7 +96,8 @@ func CurrentStage(stages []Stage) *Stage {
 }
 
 // Bosses lists the journey's bosses in story order. A boss is unlocked when
-// its stage has enough characters and defeated when its stage is cleared.
+// its stage would open (every earlier stage cleared and enough characters)
+// and defeated when its stage is cleared.
 func Bosses(counts Counts, cleared map[int]string) []Boss {
 	bosses := append([]Boss{}, content.Bosses...)
 	for i := range bosses {
@@ -94,10 +105,21 @@ func Bosses(counts Counts, cleared map[int]string) []Boss {
 			bosses[i].Required = t.Unlock
 			bosses[i].Theme = stageTheme(t.Number).Name
 		}
-		bosses[i].Unlocked = counts.Have(bosses[i].Stage) >= bosses[i].Required
+		bosses[i].Unlocked = clearedBefore(cleared, bosses[i].Stage) &&
+			counts.Opens(*TribulationAt(bosses[i].Stage))
 		_, bosses[i].Defeated = cleared[bosses[i].Stage]
 	}
 	return bosses
+}
+
+// clearedBefore reports whether every stage before stage n is cleared.
+func clearedBefore(cleared map[int]string, n int) bool {
+	for i := 1; i < n; i++ {
+		if _, ok := cleared[i]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // NextBoss returns the first boss not yet beaten, or nil when all are.

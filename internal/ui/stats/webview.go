@@ -17,14 +17,15 @@ import (
 
 // spider is the web's place on the progress screen.
 type spider struct {
-	on     bool // the web is shown instead of the numbers
-	g      camp.Web
-	centre int      // the word in the middle, -1 for an empty web
-	trail  []string // centres walked from, for going back
-	sel    int      // the chosen strand from the centre
-	walk   walk     // the quick review of a cluster, while one runs
-	note   string   // a line under the web, e.g. nothing to revive
-	err    error    // why the words or a review could not be read or saved
+	on      bool // the web is shown instead of the numbers
+	g       camp.Web
+	centre  int      // the word in the middle, -1 for an empty web
+	trail   []string // centres walked from, for going back
+	sel     int      // the chosen strand from the centre
+	walk    walk     // the quick review of a cluster, while one runs
+	note    string   // a line under the web, e.g. nothing to revive
+	err     error    // why the words or a review could not be read or saved
+	unsaved error    // the last walk's session that couldn't be saved
 }
 
 // Walking reports whether a walk of the web is under way; it uses esc
@@ -190,7 +191,7 @@ func (m Model) graphRows(links []int, rows, width int) []string {
 			branch = "─"
 		}
 		if k == shown {
-			out = append(out, lead+ui.MutedStyle.Render(fmt.Sprintf("%s─ … %d more", branch, len(links)-shown)))
+			out = append(out, lead+ui.MutedStyle.Render(branch+"─ "+hiddenStrands(off, len(links)-off-shown)))
 			continue
 		}
 		j := links[off+k]
@@ -288,4 +289,16 @@ func holdText(w camp.WebWord) string {
 // fit cuts a line to the screen width.
 func fit(s string, width int) string {
 	return ansi.Truncate(s, width-1, "…")
+}
+
+// hiddenStrands says how many strands are scrolled off above the list and
+// how many wait below it.
+func hiddenStrands(above, below int) string {
+	switch {
+	case above == 0:
+		return fmt.Sprintf("… %d more", below)
+	case below == 0:
+		return fmt.Sprintf("… %d above", above)
+	}
+	return fmt.Sprintf("… %d above, %d more", above, below)
 }

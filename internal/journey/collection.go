@@ -12,10 +12,12 @@ import (
 // the road, or the characters sharing a radical. Completing a set pays its
 // reward once, when claimed.
 type CardSet struct {
-	ID      string // "enemies-11" or "radical-氵", for recording the claim
+	ID      string   // "enemies-11" or "radical-氵", for recording the claim
+	Former  []string // ids a claim of this set was once recorded under: "radical-水"
 	Name    string
 	Members []string // enemy names or characters
 	Reward  Price
+	Each    Price // paid, once claimed, for each member mastered since (radical families)
 }
 
 // wideRange marks soldiers who serve the whole road; they belong to no region.
@@ -74,22 +76,39 @@ func EnemySets() []CardSet {
 }
 
 // RadicalSets groups the wiki's characters by radical, largest family first.
-// A family pays a 元宝 and ten 铜钱 a character when all are mastered.
+// A family pays a 元宝 and ten 铜钱 a character when all are mastered, and
+// once claimed, ten 铜钱 for each character mastered since (Clint, Dec 6).
 func RadicalSets(pages []model.Page) []CardSet {
 	byRadical := map[string]*CardSet{}
+	glosses := map[string]map[string]int{} // a radical's labels, by how many characters use each
 	for ch, rad := range RadicalIndex(pages) {
-		key := strings.Fields(rad)[0]
+		form, gloss, _ := strings.Cut(rad, " ")
+		key := SideForm(form) // 水 and 氵 are one family (sideform.go)
+		rad = strings.TrimSpace(key + " " + gloss)
 		s := byRadical[key]
 		if s == nil {
-			s = &CardSet{ID: "radical-" + key, Name: rad}
+			s = &CardSet{ID: "radical-" + key}
+			for _, f := range formerForms(key) {
+				s.Former = append(s.Former, "radical-"+f)
+			}
+			sort.Strings(s.Former)
 			byRadical[key] = s
+			glosses[key] = map[string]int{}
 		}
 		s.Members = append(s.Members, ch)
+		glosses[key][rad]++
 	}
 	sets := make([]CardSet, 0, len(byRadical))
-	for _, s := range byRadical {
+	for key, s := range byRadical {
 		sort.Strings(s.Members)
-		s.Reward = Price{Tongqian: 10 * len(s.Members), Yuanbao: 1}
+		// Named by the label most of its characters use, not by map order.
+		for rad, n := range glosses[key] {
+			if best := glosses[key][s.Name]; s.Name == "" || n > best || n == best && rad < s.Name {
+				s.Name = rad
+			}
+		}
+		s.Each = Price{Tongqian: 10}
+		s.Reward = Price{Tongqian: s.Each.Tongqian * len(s.Members), Yuanbao: 1}
 		sets = append(sets, *s)
 	}
 	sort.Slice(sets, func(i, j int) bool {
@@ -110,6 +129,17 @@ func MasteredCharacters(pages []model.Page) map[string]bool {
 		}
 	}
 	return got
+}
+
+// Got are the members of a set found in got, in the set's order.
+func (s CardSet) Got(got map[string]bool) []string {
+	out := []string{}
+	for _, m := range s.Members {
+		if got[m] {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // Have counts the members of a set found in got.

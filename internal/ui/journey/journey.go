@@ -114,27 +114,6 @@ func (m Model) Refresh() Model {
 	return m
 }
 
-// tabFooter returns the shared footer for all tab views.
-func (m Model) tabFooter() string {
-	return "\n" + ui.Divider(40) + "\n" + ui.HelpStyle.Render("  tab/←→: switch tabs | esc: dashboard")
-}
-
-// renderTabBar renders the tab navigation bar.
-func (m Model) renderTabBar() string {
-	tabs := []string{"journey", "party", "bosses", "artifacts", "quests", "achievements", "lore", "bestiary"}
-	var rendered []string
-
-	for i, tab := range tabs {
-		if i == m.tab {
-			rendered = append(rendered, ui.ActiveTabStyle.Render(tab))
-		} else {
-			rendered = append(rendered, ui.TabStyle.Render(tab))
-		}
-	}
-
-	return "  " + strings.Join(rendered, " | ")
-}
-
 // renderJourney renders the main journey map view (tab 0).
 func (m Model) renderJourney() string {
 	var b strings.Builder
@@ -162,7 +141,7 @@ func (m Model) renderJourney() string {
 	b.WriteString("\n")
 
 	rankBox := m.renderRankBox()
-	b.WriteString(ui.BorderStyle.Width(50).Render(rankBox))
+	b.WriteString(ui.BorderStyle.Width(rankBoxWidth).Render(rankBox))
 	b.WriteString("\n\n")
 
 	// Pilgrimage progress section — scrollable tribulation list
@@ -225,17 +204,20 @@ func (m Model) renderJourney() string {
 	b.WriteString("\n")
 
 	// Progress summary
-	progressText := fmt.Sprintf("  %.0f%% of the 81 tribulations cleared  \u00b7  %d/%d characters mastered",
+	progressText := fmt.Sprintf("%.0f%% of the 81 tribulations cleared  \u00b7  %d/%d characters mastered",
 		m.state.Progress.Percent,
 		m.state.Progress.Mastered,
 		m.state.Progress.TotalChars)
-	b.WriteString(ui.MutedStyle.Render(progressText))
+	b.WriteString(ui.MutedStyle.Render(ui.WrapIndent(progressText, m.width)))
 	b.WriteString("\n\n")
 
 	b.WriteString(m.tabFooter())
 
 	return b.String()
 }
+
+// rankBoxWidth is the cultivation rank box's width, padding included.
+const rankBoxWidth = 50
 
 // renderRankBox renders the cultivation rank progress box.
 func (m Model) renderRankBox() string {
@@ -248,11 +230,12 @@ func (m Model) renderRankBox() string {
 	b.WriteString(rankLine)
 	b.WriteString("\n")
 
-	// Progress bar
-	barWidth := 40
+	// Progress bar, with its count beside it in the box's width
+	count := fmt.Sprintf(" %d/%d", m.state.Rank.Current, m.state.Rank.Required)
+	barWidth := min(40, rankBoxWidth-ui.BorderStyle.GetHorizontalPadding()-len(count))
 	progressBar := ui.ProgressBar(m.state.Rank.Current, m.state.Rank.Required, barWidth)
 	b.WriteString(progressBar)
-	b.WriteString(ui.MutedStyle.Render(fmt.Sprintf(" %d/%d", m.state.Rank.Current, m.state.Rank.Required)))
+	b.WriteString(ui.MutedStyle.Render(count))
 	b.WriteString("\n")
 
 	// Next rank
@@ -290,13 +273,13 @@ func (m Model) renderParty() string {
 			b.WriteString(ui.ChineseStyle.Render(companion.Name))
 			b.WriteString(" · " + companion.English)
 			b.WriteString("\n")
-			b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     %s", companion.Role)))
+			b.WriteString(ui.MutedStyle.Render(m.hang(companion.Role, 5)))
 			if companion.Ability != "" {
 				b.WriteString("\n")
-				fmt.Fprintf(&b, "     %s %s: %s",
+				b.WriteString(m.hang(fmt.Sprintf("%s %s: %s",
 					companion.AbilityIcon,
 					ui.SuccessStyle.Render(companion.Ability),
-					companion.AbilityDesc)
+					companion.AbilityDesc), 5))
 			}
 		} else {
 			// Locked companion
@@ -307,8 +290,8 @@ func (m Model) renderParty() string {
 			b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     Joins at tribulation %d", companion.Stage)))
 			if companion.Ability != "" {
 				b.WriteString("\n")
-				b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     %s %s: %s",
-					companion.AbilityIcon, companion.Ability, companion.AbilityDesc)))
+				b.WriteString(ui.MutedStyle.Render(m.hang(fmt.Sprintf("%s %s: %s",
+					companion.AbilityIcon, companion.Ability, companion.AbilityDesc), 5)))
 			}
 		}
 		b.WriteString("\n")
@@ -343,7 +326,7 @@ func (m Model) renderBosses() string {
 			b.WriteString(ui.ChineseStyle.Render(boss.Name))
 			b.WriteString(" · " + boss.English)
 			b.WriteString("\n")
-			b.WriteString(ui.SuccessStyle.Render(fmt.Sprintf("     Defeated! Theme: %s", boss.Theme)))
+			b.WriteString(ui.SuccessStyle.Render(m.hang("Defeated! Theme: "+boss.Theme, 5)))
 		} else {
 			// Upcoming or current boss
 			isNext := m.state.NextBoss != nil && m.state.NextBoss.Name == boss.Name
@@ -351,7 +334,7 @@ func (m Model) renderBosses() string {
 				b.WriteString(ui.WarningStyle.Render("⚔ "))
 				b.WriteString(ui.WarningStyle.Render(boss.Name + " · " + boss.English))
 				b.WriteString("\n")
-				b.WriteString(ui.WarningStyle.Render(fmt.Sprintf("     NEXT BOSS! Theme: %s", boss.Theme)))
+				b.WriteString(ui.WarningStyle.Render(m.hang("NEXT BOSS! Theme: "+boss.Theme, 5)))
 				b.WriteString("\n")
 				have := m.state.Counts.Have(boss.Stage)
 				b.WriteString("     " + ui.ProgressBar(have, boss.Required, 20))
@@ -360,6 +343,10 @@ func (m Model) renderBosses() string {
 				if remaining > 0 {
 					b.WriteString("\n")
 					b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     Need %d more characters", remaining)))
+				} else if !boss.Unlocked {
+					// Enough characters, but an earlier stage is still to clear.
+					b.WriteString("\n")
+					b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     Clear tribulation %d first", m.state.Progress.Tribulation)))
 				} else {
 					b.WriteString("\n")
 					b.WriteString(ui.WarningStyle.Render(fmt.Sprintf("     Unlocked! Fight it at tribulation %d (f)", boss.Stage)))
@@ -368,7 +355,7 @@ func (m Model) renderBosses() string {
 				b.WriteString(ui.MutedStyle.Render("○ "))
 				b.WriteString(ui.MutedStyle.Render(boss.Name + " · " + boss.English))
 				b.WriteString("\n")
-				b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     Tribulation %d · %d characters · Theme: %s", boss.Stage, boss.Required, boss.Theme)))
+				b.WriteString(ui.MutedStyle.Render(m.hang(fmt.Sprintf("Tribulation %d · %d characters · Theme: %s", boss.Stage, boss.Required, boss.Theme), 5)))
 			}
 		}
 		b.WriteString("\n")
@@ -400,13 +387,13 @@ func (m Model) renderArtifacts() string {
 			b.WriteString(ui.ChineseStyle.Render(artifact.Chinese))
 			b.WriteString(" · " + artifact.Name)
 			b.WriteString("\n")
-			b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     %s", artifact.Desc)))
+			b.WriteString(ui.MutedStyle.Render(m.hang(artifact.Desc, 5)))
 		} else {
 			// Not yet earned
 			b.WriteString(ui.MutedStyle.Render("○ "))
 			b.WriteString(ui.MutedStyle.Render(artifact.Chinese + " · " + artifact.Name))
 			b.WriteString("\n")
-			b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     %s", artifact.Desc)))
+			b.WriteString(ui.MutedStyle.Render(m.hang(artifact.Desc, 5)))
 			b.WriteString("\n")
 			if artifact.Kind == "streak" {
 				b.WriteString(ui.MutedStyle.Render(fmt.Sprintf("     Earn with %d-day streak", artifact.EarnAt)))
@@ -444,7 +431,7 @@ func (m Model) renderQuests() string {
 
 		// Determine quest style and icon
 		if quest.Done {
-			b.WriteString(ui.SuccessStyle.Render("✓ " + quest.Desc))
+			b.WriteString(ui.SuccessStyle.Render("✓ " + strings.TrimPrefix(m.hang(quest.Desc, 4), "    ")))
 			b.WriteString("\n")
 			b.WriteString(ui.SuccessStyle.Render(fmt.Sprintf("    %s · %d/%d",
 				quest.Chinese, quest.Current, quest.Target)))
@@ -452,7 +439,7 @@ func (m Model) renderQuests() string {
 			b.WriteString("    " + ui.ProgressBar(quest.Current, quest.Target, barWidth))
 			b.WriteString(ui.MutedStyle.Render(fmt.Sprintf(" %d/%d", quest.Current, quest.Target)))
 		} else if quest.Name == "Demon Slayer" {
-			b.WriteString(ui.WarningStyle.Render("⚔ " + quest.Desc))
+			b.WriteString(ui.WarningStyle.Render("⚔ " + strings.TrimPrefix(m.hang(quest.Desc, 4), "    ")))
 			b.WriteString("\n")
 			b.WriteString(ui.WarningStyle.Render(fmt.Sprintf("    %s · %d/%d characters",
 				quest.Chinese, quest.Current, quest.Target)))
@@ -460,7 +447,7 @@ func (m Model) renderQuests() string {
 			b.WriteString("    " + ui.ProgressBar(quest.Current, quest.Target, barWidth))
 			b.WriteString(ui.MutedStyle.Render(fmt.Sprintf(" %d/%d", quest.Current, quest.Target)))
 		} else {
-			b.WriteString(ui.MutedStyle.Render("○ " + quest.Desc))
+			b.WriteString(ui.MutedStyle.Render("○ " + strings.TrimPrefix(m.hang(quest.Desc, 4), "    ")))
 			b.WriteString("\n")
 			unit := "reviews"
 			if quest.Name == "Steady Pilgrim" {
@@ -567,12 +554,4 @@ func (m Model) textWidth() int {
 		return 76
 	}
 	return max(m.width-6, 30)
-}
-
-func padToWidth(s string, width int) string {
-	runes := []rune(s)
-	if len(runes) >= width {
-		return s
-	}
-	return s + strings.Repeat(" ", width-len(runes))
 }

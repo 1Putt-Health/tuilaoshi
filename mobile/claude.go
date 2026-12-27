@@ -28,7 +28,7 @@ import (
 // claudeVia is a Claude client through the game's server.
 func claudeVia(server, token string) (*claude.Client, error) {
 	if strings.TrimSpace(server) == "" || token == "" {
-		return nil, errors.New("sign in (Settings) first: Claude comes through the game's server")
+		return nil, errors.New("sign in (Settings) first and turn on Claude there: Claude comes through the game's server")
 	}
 	return claude.NewServer(server, token, nil), nil
 }
@@ -36,7 +36,8 @@ func claudeVia(server, token string) (*claude.Client, error) {
 // WriteDiary grades today's diary entry with the Mac's task and criteria,
 // keeps it if it passes, and lifts the party's morale as the Mac does. It
 // returns the entry as JSON (date, day, text, score, feedback, kept); an
-// entry scored 0 isn't kept and can be revised and sent again.
+// entry scored 0 isn't kept and can be revised and sent again. One that
+// passes but can't be kept comes back unkept, with the error in "unsaved".
 func (c *Core) WriteDiary(server, token, text string) (string, error) {
 	cl, err := claudeVia(server, token)
 	if err != nil {
@@ -45,10 +46,14 @@ func (c *Core) WriteDiary(server, token, text string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	e, err := campnews.WriteDiary(ctx, c.store, cl.GradeWriting, text, time.Now())
-	if err != nil {
+	if err != nil && (e.Score == 0 || errors.Is(err, campnews.ErrDiaryWritten)) { // not graded, or today's is kept
 		return "", err
 	}
-	data, err := json.Marshal(map[string]any{"date": e.Date, "day": e.Day, "text": e.Text, "score": e.Score, "feedback": e.Feedback, "kept": e.Score > 0})
+	out := map[string]any{"date": e.Date, "day": e.Day, "text": e.Text, "score": e.Score, "feedback": e.Feedback, "kept": err == nil && e.Score > 0}
+	if err != nil { // it passed, but couldn't be kept
+		out["unsaved"] = "It passed, but it couldn't be kept: " + err.Error() + ". Send it again to keep it."
+	}
+	data, err := json.Marshal(out)
 	return string(data), err
 }
 
@@ -83,6 +88,8 @@ type toldChapter struct {
 	Number int    `json:"number"`
 	Title  string `json:"title"`
 	Date   string `json:"date"`
+
+	Questions int `json:"questions"` // how many, to hear it first or answer after reading
 }
 
 // Storyteller is the teahouse storyteller's shelf as JSON: the next
@@ -102,7 +109,7 @@ func (c *Core) Storyteller() (string, error) {
 	}{Next: next, CanTell: ok, Done: next > wiki.StoryChapters, Chapters: []toldChapter{}}
 	for i := len(told) - 1; i >= 0; i-- {
 		ch := told[i]
-		out.Chapters = append(out.Chapters, toldChapter{storyID(ch.Number), ch.Number, ch.Title, ch.Date})
+		out.Chapters = append(out.Chapters, toldChapter{storyID(ch.Number), ch.Number, ch.Title, ch.Date, storyQuestions(ch)})
 	}
 	data, err := json.Marshal(out)
 	return string(data), err
@@ -123,7 +130,7 @@ func (c *Core) TellChapter(server, token string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(toldChapter{storyID(ch.Number), ch.Number, ch.Title, ch.Date})
+	data, err := json.Marshal(toldChapter{storyID(ch.Number), ch.Number, ch.Title, ch.Date, storyQuestions(ch)})
 	return string(data), err
 }
 

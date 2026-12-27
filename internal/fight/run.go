@@ -43,7 +43,7 @@ type Run struct {
 	pct        int
 	rng        *rand.Rand
 	session    model.Session
-	reviewed   map[string]bool
+	reviewed   Reviewed
 	saved      bool
 	err        error // the last error saving an answer
 
@@ -149,7 +149,7 @@ func (r *Run) begin() error {
 		err = last(err, ApplyWounds(r.Store, b))
 	}
 	r.session = model.Session{StartedAt: time.Now(), Type: "battle"}
-	r.reviewed, r.saved, r.Last, r.Result, r.Gate = map[string]bool{}, false, nil, nil, nil
+	r.reviewed, r.saved, r.Last, r.Result, r.Gate = Reviewed{}, false, nil, nil, nil
 	r.Phase = ""
 	if r.phased() {
 		r.Phase = PhaseVocabulary
@@ -327,6 +327,17 @@ func (r *Run) end() {
 	r.Result = res
 }
 
+// saveResult saves a finished battle whose save failed, from where it
+// stopped, and keeps the result's error in step: nil once it lands.
+func (r *Run) saveResult() error {
+	if r.saved {
+		return nil
+	}
+	err := r.save(&r.Result.Paid)
+	r.Result.Err = err
+	return err
+}
+
 // joinAt is who joins the party for clearing stage n.
 func joinAt(n int) []journey.Companion {
 	var out []journey.Companion
@@ -356,6 +367,18 @@ func (r *Run) Opponent(foe int) string {
 	return r.For.Stage.Opponent.Name
 }
 
+// SkipToDemon puts a stage's battle straight on its demon, past the
+// soldiers: for the app's UI tests (-boss-first), which can't win a
+// gauntlet to reach a boss's written question.
+func (r *Run) SkipToDemon() error {
+	if r.For.Stage == nil || r.For.LastFoe {
+		return nil
+	}
+	r.Foe, r.For.LastFoe = len(r.Gauntlet), true
+	r.Battle = StageBattle(r.cards, *r.For.Stage, r.Gauntlet, r.Foe, r.mastered)
+	return r.begin()
+}
+
 // NextFoe goes on to the stage's next fight once a soldier falls, the HP
 // left carried in with a little rest.
 func (r *Run) NextFoe() error {
@@ -365,24 +388,47 @@ func (r *Run) NextFoe() error {
 	if !r.Result.Won || r.For.Stage == nil || r.For.LastFoe {
 		return errors.New("there is no next foe")
 	}
+	if err := r.saveResult(); err != nil { // the next fight starts a new session
+		return fmt.Errorf("the last fight isn't saved yet: %w", err)
+	}
 	hp := r.Battle.Player.HP
 	r.Foe++
 	r.For.LastFoe = r.Foe >= len(r.Gauntlet)
 	r.Battle = StageBattle(r.cards, *r.For.Stage, r.Gauntlet, r.Foe, r.mastered)
+	reviewed := r.reviewed
 	err := r.begin()
+	// The foes share the stage's cards, copied when it began: a word one foe
+	// rescheduled is built on, or after a miss left, as within a battle (#601).
+	r.reviewed = reviewed
 	r.Battle.Player.HP = Rested(hp, r.Battle.Player.MaxHP)
 	return err
 }
 
-// Leave flees the battle: the wounds and the answers so far are kept.
+// Leave flees the battle: the wounds and the answers so far are kept. One
+// that fails can be called again. The wounds go first, and the answers
+// only after them: saving the answers heals, which wounds kept later
+// would undo. A battle over whose save failed is saved again (#254).
 func (r *Run) Leave() error {
-	if r.Result != nil {
+	if r.saved {
 		return nil
 	}
-	var paid Paid
-	var wounds error
-	if r.For.Road {
-		wounds = KeepWounds(r.Store, r.Battle)
+	if r.Result != nil {
+		return r.saveResult()
 	}
-	return errors.Join(wounds, r.save(&paid))
+	if r.For.Road {
+		if err := KeepWounds(r.Store, r.Battle); err != nil {
+			return err
+		}
+	}
+	return r.SaveAnswers()
+}
+
+// SaveAnswers saves the answers of a battle that was left unsaved, without
+// its wounds: the pilgrim may have rested since.
+func (r *Run) SaveAnswers() error {
+	if r.Result != nil {
+		return r.saveResult()
+	}
+	var paid Paid
+	return r.save(&paid)
 }

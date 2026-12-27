@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/therealsiege/tuilaoshi/internal/audio"
 	"github.com/therealsiege/tuilaoshi/internal/claude"
+	"github.com/therealsiege/tuilaoshi/internal/journey"
 	"github.com/therealsiege/tuilaoshi/internal/ui"
 	"github.com/therealsiege/tuilaoshi/internal/ui/assessment"
 	"github.com/therealsiege/tuilaoshi/internal/ui/browser"
@@ -44,6 +45,7 @@ type Model struct {
 	keys   ui.GlobalKeys
 
 	currentView ui.View
+	spoken      error // a read-aloud (ctrl+r) that failed, said until the next key
 	showHelp    bool
 	width       int
 	height      int
@@ -74,7 +76,7 @@ type Model struct {
 	// Celebration state
 	celebration    *celebrate.Celebration // active celebration to display
 	celebrationTTL int                    // remaining key presses before auto-dismiss
-	prevRankName   string                 // to detect rank changes
+	prevRank       int                    // rank level (0-7), to detect a rank gained
 	prevBossCount  int                    // to detect boss defeats
 	prevLevel      int                    // to detect level-ups
 	prevOpenStage  int                    // the last stage seen open, to say a level-up opened one
@@ -87,6 +89,7 @@ type Model struct {
 // New creates a new app model. It fails when the wiki cannot be read.
 func New(wikiDir string) (Model, error) {
 	store := wiki.NewStore(wikiDir)
+	store.Course = journey.Course()
 	claudeClient := claude.New()
 	claudeClient.Meter = meter{store}
 	ai := claudeClient.IfReady() // nil without a key: those screens say what they need
@@ -99,7 +102,7 @@ func New(wikiDir string) (Model, error) {
 	if ui.Prefs, err = store.Settings(); err != nil {
 		return Model{}, err
 	}
-	store.Scheduler = ui.Prefs.Scheduler
+	store.SetScheduler(ui.Prefs.Scheduler)
 	// Build pinyin/character dictionary from wiki pages
 	dict := buildDict(pages)
 
@@ -139,6 +142,12 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if s, ok := msg.(ui.SpeechDoneMsg); ok && readsAloud(m.currentView) {
+		m.spoken = s.Err // the screen gets it too (the road's overheard demons)
+	}
+	if _, ok := msg.(tea.KeyMsg); ok {
+		m.spoken = nil
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		return m.resize(msg.Width, msg.Height), nil
@@ -172,8 +181,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.showHelp = false
 		switch msg.Target {
 		case ui.ViewDashboard:
-			m.dashboard = m.dashboard.Refresh()
-			m.checkCelebrations()
+			m = m.toCamp()
 			return m, m.dashboard.Init()
 		case ui.ViewDrill:
 			m.drill = m.drill.Refresh()
@@ -297,11 +305,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.currentView == ui.ViewBattle {
 					// Fleeing a battle returns to the road it was fought on.
 					m.battle = m.battle.Leave()
+					m.roam = m.roam.Unsaved(m.battle.SaveErr())
 					return m, ui.SwitchTo(ui.ViewMap)
 				}
-				m = m.Leave()
-				m.currentView = ui.ViewDashboard
-				m.dashboard = m.dashboard.Refresh()
+				left := m.currentView
+				m = m.Leave().toCamp()
+				m.dashboard = m.dashboard.Unsaved(m.leftUnsaved(left))
 				return m, m.dashboard.Init()
 			}
 		}
@@ -409,6 +418,9 @@ func (m Model) View() string {
 	default:
 		content = m.dashboard.View()
 	}
+	if m.spoken != nil {
+		content += "\n" + ui.WarningStyle.Render(ui.WrapIndent("Couldn't read it aloud: "+m.spoken.Error(), m.width))
+	}
 	content = fitToWindow(content, m.height)
 
 	if m.celebration != nil {
@@ -431,34 +443,24 @@ func (m Model) renderCelebrationOverlay(base string) string {
 		Padding(1, 2).
 		Render(celebContent)
 
-	overlayLines := strings.Split(overlay, "\n")
-	overlayHeight := len(overlayLines)
-	// Estimate overlay width from the longest line.
-	overlayWidth := 0
-	for _, line := range overlayLines {
-		if w := lipgloss.Width(line); w > overlayWidth {
-			overlayWidth = w
-		}
-	}
+	return m.placeOverlay(base, strings.Split(overlay, "\n"), lipgloss.Width(overlay))
+}
 
+// placeOverlay draws a popup's lines over the middle of the window, in
+// place of the screen's lines there. A screen shorter than the window is
+// lengthened first, so the popup isn't put past its last line.
+func (m Model) placeOverlay(base string, overlayLines []string, overlayWidth int) string {
 	baseLines := strings.Split(base, "\n")
-	startY := (m.height - overlayHeight) / 2
-	if startY < 0 {
-		startY = 0
+	for len(baseLines) < m.height {
+		baseLines = append(baseLines, "")
 	}
-	startX := (m.width - overlayWidth) / 2
-	if startX < 0 {
-		startX = 0
-	}
-
+	startY := max((m.height-len(overlayLines))/2, 0)
+	startX := max((m.width-overlayWidth)/2, 0)
 	for i, oLine := range overlayLines {
-		targetLine := startY + i
-		if targetLine < len(baseLines) {
-			padded := strings.Repeat(" ", startX) + oLine
-			baseLines[targetLine] = padded
+		if targetLine := startY + i; targetLine < len(baseLines) {
+			baseLines[targetLine] = strings.Repeat(" ", startX) + oLine
 		}
 	}
-
 	return strings.Join(baseLines, "\n")
 }
 
@@ -472,29 +474,5 @@ func (m Model) renderHelpOverlay(base string) string {
 		Width(40).
 		Render(helpContent)
 
-	// Center the overlay
-	overlayWidth := 46 // 40 + padding + borders
-	overlayHeight := strings.Count(overlay, "\n") + 1
-
-	baseLines := strings.Split(base, "\n")
-	startY := (m.height - overlayHeight) / 2
-	if startY < 0 {
-		startY = 0
-	}
-	startX := (m.width - overlayWidth) / 2
-	if startX < 0 {
-		startX = 0
-	}
-
-	// Simple overlay: replace lines in the base view
-	overlayLines := strings.Split(overlay, "\n")
-	for i, oLine := range overlayLines {
-		targetLine := startY + i
-		if targetLine < len(baseLines) {
-			padded := strings.Repeat(" ", startX) + oLine
-			baseLines[targetLine] = padded
-		}
-	}
-
-	return strings.Join(baseLines, "\n")
+	return m.placeOverlay(base, strings.Split(overlay, "\n"), lipgloss.Width(overlay))
 }

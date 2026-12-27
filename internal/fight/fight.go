@@ -41,10 +41,22 @@ type Paid struct {
 // InnerDemonPay is the copper the week's first win over the Inner Demon pays.
 const InnerDemonPay = 40
 
+// Reviewed holds the cards a battle has rescheduled, each as its review
+// saved it and whether that review was a miss.
+type Reviewed map[string]reviewedCard
+
+type reviewedCard struct {
+	card   model.Card
+	missed bool
+}
+
 // Record logs an answer in session and reschedules its card: a miss makes
-// it due again tomorrow, and a hit counts once per battle (reviewed) as a
-// "Hard" review. A nil store only logs it.
-func Record(store *wiki.Store, session *model.Session, reviewed map[string]bool, q *rpg.CombatQuestion, answer string, correct bool) error {
+// it due again tomorrow, and a hit is a "Hard" review. A word is
+// rescheduled once a battle (reviewed): by its first answer, or by a miss
+// after a hit, logged from where the hit left the card. A review that
+// fails to save isn't counted, so the next answer saves it. A nil store
+// only logs it.
+func Record(store *wiki.Store, session *model.Session, reviewed Reviewed, q *rpg.CombatQuestion, answer string, correct bool) error {
 	diff := model.DiffAgain
 	if correct {
 		diff = model.DiffHard
@@ -55,13 +67,21 @@ func Record(store *wiki.Store, session *model.Session, reviewed map[string]bool,
 		Correct:    correct,
 		Difficulty: diff,
 	})
-	if store == nil || (correct && reviewed[q.Card.ID]) {
+	if store == nil {
 		return nil
 	}
 	card := q.Card
-	err := store.RecordReview(&card, diff, time.Now())
-	reviewed[q.Card.ID] = true
-	return err
+	if prev, ok := reviewed[q.Card.ID]; ok {
+		if correct || prev.missed {
+			return nil
+		}
+		card = prev.card
+	}
+	if err := store.RecordReview(&card, diff, time.Now()); err != nil {
+		return err // not reviewed yet: the next answer saves it
+	}
+	reviewed[q.Card.ID] = reviewedCard{card: card, missed: !correct}
+	return nil
 }
 
 // Save writes the battle to the wiki's session log, so it counts toward
@@ -73,24 +93,30 @@ func Save(store *wiki.Store, b *rpg.Battle, f For, session *model.Session) (save
 	session.CardsTotal = b.Answered
 	session.CardsCorrect = b.CorrectHits
 	session.XP = b.XPEarned
+	// The win first: both records keep what an earlier try saved, so a
+	// failure here is tried again without the session or its pay twice.
+	if b.PlayerWon() {
+		if err := store.RecordDefeat(b.Enemy.Chinese); err != nil {
+			return false, Paid{}, err
+		}
+	}
+	if f.Stage != nil && f.LastFoe && b.PlayerWon() {
+		if err := store.RecordStageCleared(f.Stage.Number, time.Now()); err != nil {
+			return false, Paid{}, err
+		}
+	}
 	before, err := store.Wallet()
+	if err != nil {
+		return false, Paid{}, err
+	}
+	fresh, err := store.FreshAnswers(*session) // before saving pays for them
 	if err != nil {
 		return false, Paid{}, err
 	}
 	if err := store.WriteSession(*session); err != nil {
 		return false, Paid{}, err
 	}
-	paid, payErr := Pay(store, b, f, before)
-	if b.PlayerWon() {
-		if err := store.RecordDefeat(b.Enemy.Chinese); err != nil {
-			return false, paid, err
-		}
-	}
-	if f.Stage != nil && f.LastFoe && b.PlayerWon() {
-		if err := store.RecordStageCleared(f.Stage.Number, time.Now()); err != nil {
-			return false, paid, err
-		}
-	}
+	paid, payErr := Pay(store, b, f, before, fresh > 0)
 	return true, paid, payErr
 }
 
@@ -102,16 +128,13 @@ func Save(store *wiki.Store, b *rpg.Battle, f For, session *model.Session) (save
 // the companions who helped.
 //
 // A practice win pays only when the fight recalled a word not yet paid
-// for today, so replaying easy battles earns nothing.
-func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet) (Paid, error) {
+// for today (fresh), so replaying easy battles earns nothing. before is
+// the purse before the session was saved, for what was earned in all.
+func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet, fresh bool) (Paid, error) {
 	var paid Paid
-	saved, err := store.Wallet()
-	if err != nil {
-		return paid, err
-	}
 	won := b.PlayerWon()
 	pay := wiki.Wallet{Tongqian: b.WinCoins()}
-	if f.Stage == nil && saved.Tongqian == before.Tongqian {
+	if f.Stage == nil && !fresh {
 		pay.Tongqian = 0
 	}
 	if f.Stage != nil && f.Stage.Boss != nil && f.LastFoe && won {
@@ -120,27 +143,34 @@ func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet) (Paid, err
 	if f.Spirit && won {
 		pay.Yuanbao = 1 // a spirit appears only until it is first beaten
 	}
+	// A first win's record and the pay are saved in one write, so a failed
+	// save can't mark the reward taken without paying it. owed is the pay
+	// not yet saved.
+	owed := pay
 	if f.Inner && won {
-		// The claim records the week's first win; its reward is paid with the win's.
-		first, err := store.Claim("innerdemon:"+journey.WeekID(time.Now()), wiki.Wallet{})
+		bonus := wiki.Wallet{Tongqian: InnerDemonPay, Yuanbao: 1}
+		first, err := store.Claim("innerdemon:"+journey.WeekID(time.Now()), plus(owed, bonus))
 		if err != nil {
 			return paid, err
 		}
 		if first {
-			pay.Yuanbao++
-			pay.Tongqian += InnerDemonPay
+			pay, owed = plus(pay, bonus), wiki.Wallet{}
 		}
 	}
 	if f.Nightmare != "" && won {
-		first, err := store.RecordNightmare(f.Nightmare)
+		var bonus wiki.Wallet
+		if pay.Yuanbao == 0 {
+			bonus.Yuanbao = 1
+		}
+		first, err := store.RecordNightmare(f.Nightmare, plus(owed, bonus))
 		if err != nil {
 			return paid, err
 		}
 		if first {
-			pay.Yuanbao = 1
+			pay, owed = plus(pay, bonus), wiki.Wallet{}
 		}
 	}
-	if err := store.Earn(pay); err != nil {
+	if err := store.Earn(owed); err != nil {
 		return paid, err
 	}
 	var errs error
@@ -151,7 +181,7 @@ func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet) (Paid, err
 	paid.Loot, lootErr = Loot(store, b, f.Road)
 	errs = last(errs, lootErr)
 	if pay.Tongqian > 0 {
-		if err := store.Tally("battle_won", 1); err != nil {
+		if err := store.Tally("battle_won", 1, time.Now()); err != nil {
 			return paid, err
 		}
 		var bondErr error
@@ -165,6 +195,11 @@ func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet) (Paid, err
 	paid.Earned = wiki.Wallet{Tongqian: after.Tongqian - before.Tongqian, Yuanbao: after.Yuanbao - before.Yuanbao}
 	paid.Wallet = after
 	return paid, errs
+}
+
+// plus adds two amounts of coins.
+func plus(a, b wiki.Wallet) wiki.Wallet {
+	return wiki.Wallet{Tongqian: a.Tongqian + b.Tongqian, Yuanbao: a.Yuanbao + b.Yuanbao}
 }
 
 // last is the later of two errors, as a screen showing one shows the last.

@@ -114,7 +114,7 @@ func (c *Client) Chat(ctx context.Context, history []ChatMessage, userMessage st
 // ChatAs is Chat with another system prompt, such as a companion's voice.
 func (c *Client) ChatAs(ctx context.Context, system string, history []ChatMessage, userMessage string) (string, error) {
 	var messages []anthropic.MessageParam
-	for _, h := range history {
+	for _, h := range recent(history, len([]rune(system))+len([]rune(userMessage))) {
 		if h.Role == "user" {
 			messages = append(messages, anthropic.NewUserMessage(anthropic.NewTextBlock(h.Content)))
 		} else {
@@ -136,6 +136,30 @@ func (c *Client) ChatAs(ctx context.Context, system string, history []ChatMessag
 	}
 
 	return replyText(msg)
+}
+
+// The most of a talk sent with a message, inside what the game's server
+// takes (200 messages and 400,000 characters; see web/lib/claude.ts).
+const (
+	talkMessages = 180
+	talkChars    = 200_000
+)
+
+// recent is the latest part of a talk that fits beside used characters,
+// starting with the learner, as a request must.
+func recent(history []ChatMessage, used int) []ChatMessage {
+	start := len(history)
+	for start > 0 && len(history)-start < talkMessages {
+		used += len([]rune(history[start-1].Content))
+		if used > talkChars {
+			break
+		}
+		start--
+	}
+	for start > 0 && start < len(history) && history[start].Role != "user" {
+		start++
+	}
+	return history[start:]
 }
 
 const writingSystemPrompt = `You grade a short piece of Chinese writing by a learner reactivating rusty university Mandarin (around HSK3-4). Be fair and encouraging, not picky about style.
@@ -184,10 +208,16 @@ func (c *Client) DecomposeCharacters(ctx context.Context, chars []string) (map[s
 	if err != nil {
 		return nil, fmt.Errorf("claude decompose: %w", err)
 	}
-	return ParseComponents(extractText(msg), chars), nil
+	text, err := wholeText(msg)
+	if err != nil {
+		return nil, fmt.Errorf("claude decompose: %w", err)
+	}
+	return ParseComponents(text, chars), nil
 }
 
-// ParseComponents reads "河 氵 可" lines for the characters asked about.
+// ParseComponents reads "河 氵 可" lines for the characters asked about. A
+// line of just the character ("人") is a single component, so it is cached
+// rather than asked about again.
 func ParseComponents(response string, asked []string) map[string][]string {
 	want := map[string]bool{}
 	for _, c := range asked {
@@ -196,7 +226,10 @@ func ParseComponents(response string, asked []string) map[string][]string {
 	out := map[string][]string{}
 	for _, line := range strings.Split(response, "\n") {
 		f := strings.Fields(line)
-		if len(f) >= 2 && want[f[0]] {
+		switch {
+		case len(f) == 1 && want[f[0]]: // a single component, given as just itself
+			out[f[0]] = f
+		case len(f) >= 2 && want[f[0]]:
 			out[f[0]] = f[1:]
 		}
 	}

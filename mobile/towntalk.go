@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/therealsiege/tuilaoshi/internal/claude"
 	"github.com/therealsiege/tuilaoshi/internal/fight"
 	"github.com/therealsiege/tuilaoshi/internal/journey"
 	"github.com/therealsiege/tuilaoshi/internal/town"
@@ -20,6 +21,30 @@ import (
 
 // talkTimeout bounds one reply from a townsperson.
 const talkTimeout = time.Minute
+
+var (
+	errMerchantAnswering = errors.New("the merchant is still answering")
+	errVillagerAnswering = errors.New("a villager is still answering")
+)
+
+// awaiting is talk with c.mu let go for the call, so the game goes on while
+// Claude thinks, and with talk marked as awaiting its answer meanwhile, so
+// a second line, a purchase or an accusation waits for it. The talk's own
+// before and after (the round spent, the answer heard, a reward paid) run
+// under c.mu, which the caller holds.
+func (c *Core) awaiting(v *visit, talk any, call town.Talker) town.Talker {
+	return func(ctx context.Context, system string, history []claude.ChatMessage, said string) (string, error) {
+		v.waits = talk
+		c.mu.Unlock()
+		defer func() {
+			c.mu.Lock()
+			if v.waits == talk {
+				v.waits = nil
+			}
+		}()
+		return call(ctx, system, history, said)
+	}
+}
 
 type lineView struct {
 	Them    bool   `json:"them"`
@@ -72,8 +97,8 @@ func (c *Core) HaggleSay(server, token, id, said string) (string, error) {
 		return "", err
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	_, v, err := c.openTown(id)
-	c.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
@@ -81,9 +106,12 @@ func (c *Core) HaggleSay(server, token, id, said string) (string, error) {
 	if h == nil || h.Bought {
 		return "", errors.New("no haggle is under way")
 	}
+	if v.waits == h {
+		return "", errMerchantAnswering
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), talkTimeout)
 	defer cancel()
-	if err := h.Talk(ctx, cl.ChatAs, strings.TrimSpace(said)); errors.Is(err, town.ErrLastPrice) {
+	if err := h.Talk(ctx, c.awaiting(v, h, cl.ChatAs), strings.TrimSpace(said)); errors.Is(err, town.ErrLastPrice) {
 		return marshal(toHaggle(h, "The merchant folds his arms: that is his last price."))
 	} else if err != nil {
 		return "", err
@@ -92,7 +120,8 @@ func (c *Core) HaggleSay(server, token, id, said string) (string, error) {
 }
 
 // HaggleBuy buys the sack at the price on offer, as JSON: the haggle and
-// a note on what was bought, or that the purse is short.
+// a note on what was bought, or that the purse is short. A sack bought
+// whose gazette entry can't be saved is still bought; the note says so.
 func (c *Core) HaggleBuy(id string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -104,9 +133,15 @@ func (c *Core) HaggleBuy(id string) (string, error) {
 	if h == nil || h.Bought {
 		return "", errors.New("no haggle is under way")
 	}
+	if v.waits == h {
+		return "", errMerchantAnswering
+	}
 	note, err := h.Buy(c.store, time.Now())
-	if err != nil {
+	switch {
+	case err != nil && !h.Bought:
 		return "", err
+	case err != nil: // paid for and in the pack; only the gazette's entry is lost
+		note += " The gazette couldn't record it: " + err.Error()
 	}
 	return marshal(toHaggle(h, note))
 }
@@ -131,6 +166,7 @@ type errandView struct {
 	Over        bool        `json:"over"` // finished, or out of turns
 	Reward      int         `json:"reward"`
 	Note        string      `json:"note,omitempty"`
+	Unsaved     string      `json:"unsaved,omitempty"` // what of a finished errand couldn't be saved
 }
 
 func toErrand(e *town.Errand) errandView {
@@ -173,27 +209,37 @@ func (c *Core) StartErrand(server, token, id string) (string, error) {
 
 // ErrandSay says something to the errand's person, played by Claude, and
 // returns the errand as JSON with their reply and the points got across;
-// the last point pays the reward.
+// the last point pays the reward. An errand finished whose spirits can't be
+// saved is still shown, with the error in its unsaved note.
 func (c *Core) ErrandSay(server, token, id, said string) (string, error) {
 	cl, err := claudeVia(server, token)
 	if err != nil {
 		return "", err
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	_, v, err := c.openTown(id)
-	c.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
-	if v.errand == nil {
+	e := v.errand
+	if e == nil {
 		return "", errors.New("no errand is under way")
+	}
+	if v.waits == e {
+		return "", errors.New(e.Errand.Name + " is still answering")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), talkTimeout)
 	defer cancel()
-	if err := v.errand.Talk(ctx, c.store, cl.ChatAs, strings.TrimSpace(said), time.Now()); err != nil {
+	err = e.Talk(ctx, c.store, c.awaiting(v, e, cl.ChatAs), strings.TrimSpace(said), time.Now())
+	if err != nil && !e.Finished { // nothing paid: say it again
 		return "", err
 	}
-	return marshal(toErrand(v.errand))
+	out := toErrand(e)
+	if err != nil { // finished and the reward paid; the party's spirits weren't saved
+		out.Unsaved = "Part of this couldn't be saved: " + err.Error()
+	}
+	return marshal(out)
 }
 
 type exchangeView struct {
@@ -220,6 +266,7 @@ type verdictView struct {
 	FoeEnglish  string `json:"foeEnglish,omitempty"`
 	Core        bool   `json:"core"` // it fled dropping a demon core
 	Bounty      int    `json:"bounty"`
+	Unsaved     string `json:"unsaved,omitempty"` // unused since a verdict saves whole; kept for the app's decoder
 }
 
 type rumourView struct {
@@ -282,8 +329,21 @@ func (c *Core) OpenRumour(server, token, id string) (string, error) {
 	if note != "" {
 		return marshal(rumourView{Note: note})
 	}
+	if c.demon != nil && *c.demon >= 0 && *c.demon < len(r.Mystery.Villagers) {
+		r.Demon = *c.demon
+	}
 	v.rumour = r
 	return marshal(toRumour(r))
+}
+
+// SetRumourDemon makes villager n (from 0) the demon of every mystery
+// opened from now on, so the app's UI tests know whom to accuse
+// (-rumour-demon, Debug builds only). A villager a mystery doesn't have
+// leaves its demon chosen at random.
+func (c *Core) SetRumourDemon(n int) {
+	c.mu.Lock()
+	c.demon = &n
+	c.mu.Unlock()
 }
 
 // AskVillager puts a question in Chinese to villager who (from 0), played
@@ -294,8 +354,8 @@ func (c *Core) AskVillager(server, token, id string, who int, question string) (
 		return "", err
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	_, v, err := c.openTown(id)
-	c.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
@@ -303,9 +363,12 @@ func (c *Core) AskVillager(server, token, id string, who int, question string) (
 	if r == nil || r.Accused >= 0 {
 		return "", errors.New("no rumour is being followed")
 	}
+	if v.waits == r {
+		return "", errVillagerAnswering
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), talkTimeout)
 	defer cancel()
-	if err := r.Talk(ctx, cl.ChatAs, who, strings.TrimSpace(question)); err != nil {
+	if err := r.Talk(ctx, c.awaiting(v, r, cl.ChatAs), who, strings.TrimSpace(question)); err != nil {
 		return "", err
 	}
 	return marshal(toRumour(r))
@@ -313,7 +376,8 @@ func (c *Core) AskVillager(server, token, id string, who int, question string) (
 
 // Accuse names villager who (from 0) the demon and settles the rumour for
 // today, as JSON: the mystery with its verdict. A demon unmasked as a
-// soldier (the verdict's foe) is fought with FightUnmasked.
+// soldier (the verdict's foe) is fought with FightUnmasked. The verdict
+// is saved with all it brings, or not at all, to accuse again.
 func (c *Core) Accuse(id string, who int) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -325,7 +389,10 @@ func (c *Core) Accuse(id string, who int) (string, error) {
 	if r == nil || r.Accused >= 0 {
 		return "", errors.New("no rumour is being followed")
 	}
-	if err := r.Accuse(c.store, who, time.Now()); err != nil {
+	if v.waits == r {
+		return "", errVillagerAnswering
+	}
+	if err := r.Accuse(c.store, who, time.Now()); err != nil { // nothing settled: accuse again
 		return "", fmt.Errorf("accuse: %w", err)
 	}
 	return marshal(toRumour(r))

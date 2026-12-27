@@ -26,9 +26,12 @@ type Model struct {
 	wallet       wiki.Wallet
 	bounties     []wiki.BountyStatus
 	shields      int                // streak shields held
+	rest         wiki.RestDay       // this week's rest day (i burns incense)
 	missed       int                // words missed this week, which wake the Inner Demon
 	note         string             // what the last key did, when it did nothing
+	unsaved      error              // what the screen just left couldn't save; shown until a key
 	newWords     int                // frequency words that joined the reviews today
+	refreshedOn  string             // the day of the last Refresh, so a new day starts its own count
 	paused       string             // why new frequency words are waiting, or ""
 	newToday     wiki.NewWordsToday // today's new words: allowed, learned, left (gentle start)
 	assessed     bool               // the level check has been taken
@@ -39,6 +42,7 @@ type Model struct {
 	gazetteOpen  bool               // the gazette is being read
 	gazetteEN    bool               // its English is shown, when the window holds one at a time
 	gazetteTop   int                // its first line shown, when scrolled
+	gazetteAsks  int                // Claude asked to print, so a late reply is told apart
 	printing     bool               // Claude is writing this week's issue
 	now          func() time.Time   // the clock, fixed in tests
 	due          int
@@ -59,6 +63,13 @@ func New(store *wiki.Store, tts *audio.Client) Model {
 	}
 }
 
+// Unsaved tells, at camp, what the screen just left couldn't save, until
+// the next key.
+func (m Model) Unsaved(err error) Model {
+	m.unsaved = err
+	return m
+}
+
 func (m Model) Init() tea.Cmd {
 	return func() tea.Msg {
 		return refreshMsg{}
@@ -76,6 +87,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.onGazette(msg), nil
 
 	case tea.KeyMsg:
+		m.unsaved = nil
 		if m.gazetteOpen {
 			return m.updateGazette(msg), nil
 		}
@@ -86,12 +98,18 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		switch {
-		case key.Matches(msg, m.keys.Letter) && m.letter != nil:
+		case key.Matches(msg, m.keys.Letter) && m.letter == nil:
+			m.note = "No letter yet: Guanyin writes each Monday after a week with reviews."
+			return m, nil
+		case key.Matches(msg, m.keys.Letter):
 			m.reading = true
-			if !m.letter.Read {
-				m.letter.Read = true
-				if err := m.store.SaveLetter(*m.letter); err != nil {
+			if !m.letter.Read { // read only once saved, so a failed save is tried at the next opening
+				l := *m.letter
+				l.Read = true
+				if err := m.store.SaveLetter(l); err != nil {
 					m.loadErr = err
+				} else {
+					m.letter.Read = true
 				}
 			}
 			return m, nil
@@ -101,6 +119,13 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			return m, ui.SwitchTo(ui.ViewMap) // back on the road
 		case msg.String() == "T":
 			return m, ui.SwitchTo(ui.ViewTitle) // switch journeys
+		case msg.String() == "i": // burn incense: today is the week's rest day
+			if err := m.store.BurnIncense(m.now()); err != nil {
+				m = m.Refresh()
+				m.note = err.Error()
+				return m, nil
+			}
+			return m.Refresh(), nil
 		case msg.String() == "+": // study ahead: more new words today
 			if err := m.store.StudyAhead(wiki.StudyAheadStep, m.now()); err != nil {
 				m.loadErr = err
@@ -167,22 +192,29 @@ func (m Model) SetSize(w, h int) Model {
 
 // Refresh reloads data from the wiki store.
 func (m Model) Refresh() Model {
-	var dueErr, journeyErr, walletErr, bountyErr error
+	var dueErr, journeyErr, walletErr, bountyErr, introErr error
+	if day := m.now().Format("2006-01-02"); day != m.refreshedOn {
+		m.refreshedOn, m.newWords, m.paused = day, 0, ""
+	}
+	// The day's frequency words first, so today's counts include them.
+	if n, err := m.store.IntroduceFrequency(ui.Prefs.NewWords, m.now()); err != nil {
+		introErr = err
+	} else if n > 0 {
+		m.newWords = n
+	}
 	due, dueErr := wiki.DueItems(m.store, m.now())
 	m.due = len(due)
 	var newErr error
 	m.newToday, newErr = m.store.NewToday(m.now())
 	dueErr = errors.Join(dueErr, newErr)
-	m.daily = m.store.TodayStats()
-	m.streak = m.store.Streak()
+	m.daily = m.store.TodayStats(m.now())
+	m.streak = m.store.Streak(m.now())
 	m.xp = m.store.TotalXP()
 	m.wallet, walletErr = m.store.Wallet()
 	m.bounties, m.shields, bountyErr = m.store.Bounties(m.now())
-	if n, err := m.store.IntroduceFrequency(ui.Prefs.NewWords, m.now()); err != nil {
-		bountyErr = err
-	} else if n > 0 {
-		m.newWords = n
-	}
+	var restErr error
+	m.rest, restErr = m.store.RestThisWeek(m.now())
+	bountyErr = errors.Join(bountyErr, restErr)
 	if ui.Prefs.NewWords > 0 && m.newWords == 0 {
 		why, err := m.store.NewWordsPaused(ui.Prefs.NewWords, m.now())
 		m.paused, bountyErr = why, errors.Join(bountyErr, err)
@@ -196,6 +228,6 @@ func (m Model) Refresh() Model {
 	letter, letterErr := m.loadLetter()
 	m.letter, bountyErr = letter, errors.Join(bountyErr, letterErr)
 	m.journeyState, journeyErr = journey.Calculate(m.store)
-	m.loadErr = errors.Join(dueErr, journeyErr, walletErr, bountyErr)
+	m.loadErr = errors.Join(introErr, dueErr, journeyErr, walletErr, bountyErr)
 	return m
 }

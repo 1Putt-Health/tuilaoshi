@@ -60,20 +60,41 @@ func toDuel(d *bonds.Duel) (string, error) {
 	return string(data), err
 }
 
-// duelMove asks the companion's move through Claude and plays it; when
-// Claude can't be reached the note says why and nothing else changes.
+// duelMove asks Claude for the open duel's next move and applies it. The
+// caller holds c.mu, which is let go while Claude thinks, so leaving the
+// duel and the rest of the game don't wait; a second move waits its turn,
+// and an answer that comes after the duel was left is dropped (it was
+// saved when it was left).
 func (c *Core) duelMove(cl *claude.Client, attempt string, hint bool) error {
 	d := c.duel
+	if c.duelWaits == d {
+		return errDuelWaits
+	}
 	d.Note = ""
+	chain := append([]string(nil), d.Chain...)
+	c.duelWaits = d
+	c.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	turn, err := cl.IdiomMove(ctx, d.With.Name, append([]string(nil), d.Chain...), attempt, hint)
+	turn, err := cl.IdiomMove(ctx, d.With.Name, chain, attempt, hint)
+	c.mu.Lock()
+	if c.duelWaits == d {
+		c.duelWaits = nil
+	}
+	if c.duel != d {
+		return errDuelLeft
+	}
 	if err != nil {
 		d.Note = plainly(err)
 		return nil
 	}
 	return d.Apply(c.store, turn, attempt, hint, time.Now())
 }
+
+var (
+	errDuelWaits = errors.New("wait for the answer to the last move")
+	errDuelLeft  = errors.New("the duel was left while Claude thought")
+)
 
 // StartDuel opens a duel with a member (the Monkey King duels before he
 // joins) and returns it as JSON once the companion has opened. When
@@ -92,6 +113,11 @@ func (c *Core) StartDuel(server, token, name string) (string, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.duel != nil { // one left whose save failed
+		if err := c.duel.Finish(c.store, time.Now()); err != nil {
+			return "", err
+		}
+	}
 	c.duel = bonds.NewDuel(m, time.Now())
 	if err := c.duelMove(cl, "", false); err != nil {
 		return "", err
@@ -150,14 +176,17 @@ func (c *Core) DuelHint(server, token string) (string, error) {
 }
 
 // EndDuel saves the duel (its answers, the idioms met, a win's copper) and
-// closes it.
+// closes it. One that can't be saved stays, to end again.
 func (c *Core) EndDuel() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	d := c.duel
-	c.duel = nil
 	if d == nil {
 		return nil
 	}
-	return d.Finish(c.store, time.Now())
+	if err := d.Finish(c.store, time.Now()); err != nil {
+		return err
+	}
+	c.duel = nil
+	return nil
 }

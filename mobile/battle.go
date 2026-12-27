@@ -137,19 +137,47 @@ func (c *Core) StartEncounter(soldier string) (string, error) {
 // and returns it. The lair's grammar gate must be passed first.
 func (c *Core) StartStage() (string, error) {
 	c.mu.Lock()
-	w, err := c.loadedWalk()
+	barred, err := c.lairBarred()
 	c.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
-	if s := w.Stage; s != nil && s.Number == w.Region.Region.To && !w.GatePassed() {
+	if barred {
 		return "", errors.New("the grammar gate stands before the lair: pass it first")
 	}
-	return c.start(func(setting string) (*fight.Run, error) { return fight.Stage(c.store, setting, fightRand()) })
+	c.mu.Lock()
+	first := c.bossFirst
+	c.mu.Unlock()
+	return c.start(func(setting string) (*fight.Run, error) {
+		r, err := fight.Stage(c.store, setting, fightRand())
+		if err == nil && first {
+			err = r.SkipToDemon()
+		}
+		return r, err
+	})
+}
+
+// lairBarred reports whether the open stage is its region's lair with the
+// grammar gate not yet passed. c.mu must be held: Step moves the walk.
+func (c *Core) lairBarred() (bool, error) {
+	w, err := c.loadedWalk()
+	if err != nil {
+		return false, err
+	}
+	s := w.Stage
+	return s != nil && s.Number == w.Region.Region.To && !w.GatePassed(), nil
 }
 
 func (c *Core) start(open func(setting string) (*fight.Run, error)) (string, error) {
 	set, err := c.store.Settings()
+	if err != nil {
+		return "", err
+	}
+	c.mu.Lock()
+	if c.battle != nil { // one left whose save failed
+		err = c.battle.SaveAnswers()
+	}
+	c.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
@@ -218,16 +246,20 @@ func (c *Core) NextFoe() (string, error) {
 }
 
 // LeaveBattle closes the battle: fled mid-fight, the wounds and answers
-// so far are kept. The road reloads afterwards.
+// so far are kept. One that can't be saved stays, to leave again. The
+// road reloads afterwards.
 func (c *Core) LeaveBattle() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.battle == nil {
 		return nil
 	}
-	err := c.battle.Leave()
-	c.battle, c.walk = nil, nil
-	return err
+	c.walk = nil
+	if err := c.battle.Leave(); err != nil {
+		return err
+	}
+	c.battle = nil
+	return nil
 }
 
 // ForceEncounters makes every step onto wild ground meet a soldier, for
@@ -235,6 +267,14 @@ func (c *Core) LeaveBattle() error {
 func (c *Core) ForceEncounters(on bool) {
 	c.mu.Lock()
 	c.forced = on
+	c.mu.Unlock()
+}
+
+// BossFirst opens every stage battle on its demon, past the soldiers, for
+// the app's UI tests (-boss-first).
+func (c *Core) BossFirst(on bool) {
+	c.mu.Lock()
+	c.bossFirst = on
 	c.mu.Unlock()
 }
 

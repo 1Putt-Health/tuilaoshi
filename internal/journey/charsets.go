@@ -45,8 +45,7 @@ func readCharSets(pages []model.Page) charSets {
 			continue
 		}
 		cs.mastered[p.Character] = true
-		if s := pinyin.Syllables(p.Pinyin); len(s) > 0 {
-			n := pinyin.Numbered(s[0])
+		if n, _, _ := strings.Cut(pinyin.Slug(p.Pinyin), "-"); n != "" {
 			cs.tones[int(n[len(n)-1]-'0')] = true
 		}
 	}
@@ -57,7 +56,7 @@ func readCharSets(pages []model.Page) charSets {
 // radicalOf is a page's radical without its gloss: "口(mouth)" gives "口".
 func radicalOf(s string) string {
 	for _, r := range strings.TrimSpace(s) {
-		return string(r)
+		return SideForm(string(r)) // 氵 and 水 are one radical
 	}
 	return ""
 }

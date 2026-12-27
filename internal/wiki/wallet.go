@@ -32,6 +32,8 @@ func (s *Store) Wallet() (Wallet, error) {
 
 // Earn adds coins to the wallet.
 func (s *Store) Earn(w Wallet) error {
+	s.editMu.Lock()
+	defer s.editMu.Unlock()
 	if w == (Wallet{}) {
 		return nil
 	}
@@ -60,42 +62,66 @@ func (s *Store) payForSession(sess model.Session) error {
 	if err != nil {
 		return err
 	}
-	now := time.Now()
+	now := sess.EndedAt // the session's own day, not whenever it is saved
+	if now.IsZero() {
+		now = time.Now()
+	}
 	today := now.Format(dateFmt)
 	if study.PaidDay != today {
 		// The day's first session: shields cover any days missed since the last.
 		s.shieldGap(&study, now)
 		study.PaidDay, study.PaidCards = today, nil
 	}
-	pay := Wallet{}
-	for _, it := range sess.Items {
-		if it.Correct && !slices.Contains(study.PaidCards, it.CardID) {
-			study.PaidCards = append(study.PaidCards, it.CardID)
-			pay.Tongqian++
-		}
-	}
-	fresh := pay.Tongqian
+	var fresh int
+	study.PaidCards, fresh = payCards(study.PaidCards, sess)
+	pay := Wallet{Tongqian: fresh}
 	tally(&study, &rec, today, sess.Type+"_right", fresh)
-	if study.DailyPaid != today {
-		// Write first so the stats below count this session.
-		if err := s.writeStudy(study); err != nil {
-			return err
-		}
-		if s.TodayStats().CardsReviewed >= DailyGoal {
-			pay.Tongqian += dailyBonus + min(s.Streak(), streakBonusCap)
-			study.DailyPaid = today
-		}
+	// The session's file is saved, so today's stats count it; the streak
+	// counts the shields just added.
+	if study.DailyPaid != today && s.TodayStats(now).CardsReviewed >= DailyGoal {
+		pay.Tongqian += dailyBonus + min(s.streak(append(study.Shielded, study.Rested...), now), streakBonusCap)
+		study.DailyPaid = today
 	}
 	rec.Wounds = max(rec.Wounds-studyHeal*fresh, 0) // recall restores the pilgrim
 	rec.Coins.Tongqian += pay.Tongqian
-	if err := s.writeStudy(study); err != nil {
-		return err
+	// What's paid and the purse are saved together, so a failed save leaves
+	// the coins still to pay.
+	return s.writeYAMLs(map[string]any{studyFile: study, s.journeyDoc(): rec})
+}
+
+// payCards adds to paid, the cards already paid for today, those answered
+// right in sess that aren't yet, and returns how many it added: a copper each.
+func payCards(paid []string, sess model.Session) ([]string, int) {
+	n := 0
+	for _, it := range sess.Items {
+		if it.Correct && !slices.Contains(paid, it.CardID) {
+			paid = append(paid, it.CardID)
+			n++
+		}
 	}
-	return s.writeJourney(rec)
+	return paid, n
+}
+
+// FreshAnswers is how many of sess's right answers saving it would pay
+// for: cards not yet paid for today. A daily bonus paid in the same save
+// isn't one, so a battle can tell a fresh win from a bonus (#694).
+func (s *Store) FreshAnswers(sess model.Session) (int, error) {
+	study, err := s.readStudy()
+	if err != nil {
+		return 0, err
+	}
+	var paid []string
+	if study.PaidDay == time.Now().Format(dateFmt) {
+		paid = slices.Clone(study.PaidCards)
+	}
+	_, n := payCards(paid, sess)
+	return n, nil
 }
 
 // Spend takes coins from the purse, or returns ErrCantAfford.
 func (s *Store) Spend(w Wallet) error {
+	s.editMu.Lock()
+	defer s.editMu.Unlock()
 	rec, err := s.readJourney()
 	if err != nil {
 		return err

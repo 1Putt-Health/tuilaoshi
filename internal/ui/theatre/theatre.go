@@ -61,10 +61,12 @@ type Model struct {
 
 	listen listenState // the listening drill (see listen.go)
 	shadow shadowState // shadowing (see shadow.go)
+	takes  int         // recordings started, so a late one is told apart
 
 	note          string
 	width, height int
 	loadErr       error
+	saveErr       error // the last save that failed; Refresh keeps it
 }
 
 // New creates the episodes screen; dict powers typed listening answers.
@@ -108,7 +110,7 @@ func (m Model) Refresh() Model {
 	if s := journey.CurrentStage(journey.Stages(journey.CountProgress(pages), cleared)); s != nil {
 		m.current = s.Number
 	}
-	m.cursor = min(m.cursor, max(len(m.eps)-1, 0))
+	m.cursor = max(min(m.cursor, len(m.eps)-1), 0)
 	return m
 }
 
@@ -147,7 +149,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case key.Matches(k, m.gkeys.Up):
 		m.cursor, m.note = max(m.cursor-1, 0), ""
 	case key.Matches(k, m.gkeys.Down):
-		m.cursor, m.note = min(m.cursor+1, len(m.eps)-1), ""
+		m.cursor, m.note = max(min(m.cursor+1, len(m.eps)-1), 0), ""
 	case key.Matches(k, m.gkeys.Enter):
 		if len(m.eps) == 0 {
 			return m, nil
@@ -158,6 +160,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.ep, m.scenes, m.scene, m.screen, m.note = m.cursor, e.Scenes(), 0, screenEpisode, ""
+		m = m.claimFinish(e) // a finish reward that failed to save before
 	}
 	return m, nil
 }
@@ -225,23 +228,30 @@ func (m Model) answer(k tea.KeyMsg) Model {
 	e := m.eps[m.ep]
 	id := e.QuestID(s.Index)
 	if m.answered != s.Right {
-		if err := m.store.FailQuest(id, m.now()); err != nil {
-			m.loadErr = err
-		}
+		m.saveErr = m.store.FailQuest(id, m.now())
 		return m
 	}
-	if err := m.store.FinishQuest(id, wiki.Wallet{Tongqian: episode.ScenePay}); err != nil {
-		m.loadErr = err
+	if m.saveErr = m.store.FinishQuest(id, wiki.Wallet{Tongqian: episode.ScenePay}); m.saveErr != nil {
+		m.answered = -1 // not paid: answer again once saves work
 		return m
 	}
 	m.states[id] = wiki.QuestDone
-	if m.done(e) == len(m.scenes) {
-		paid, err := m.store.Claim(e.FinishID(), wiki.Wallet{Tongqian: episode.FinishCopper, Yuanbao: episode.FinishIngots})
-		if err != nil {
-			m.loadErr = err
-		} else if paid {
-			m.note = fmt.Sprintf("Episode finished! +%d 铜钱 +%d 元宝", episode.FinishCopper, episode.FinishIngots)
-		}
+	return m.claimFinish(e)
+}
+
+// claimFinish pays an episode's reward once every scene is answered. One
+// that fails to save is claimed again when the episode is next opened.
+func (m Model) claimFinish(e episode.Episode) Model {
+	if m.done(e) < len(e.Scenes()) || m.claimed[e.FinishID()] {
+		return m
+	}
+	paid, err := m.store.Claim(e.FinishID(), wiki.Wallet{Tongqian: episode.FinishCopper, Yuanbao: episode.FinishIngots})
+	if m.saveErr = err; err != nil {
+		return m
+	}
+	m.claimed[e.FinishID()] = true
+	if paid {
+		m.note = fmt.Sprintf("Episode finished! +%d 铜钱 +%d 元宝", episode.FinishCopper, episode.FinishIngots)
 	}
 	return m
 }

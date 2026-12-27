@@ -15,7 +15,7 @@ type Rank struct {
 	English     string // English translation
 	Level       int    // 0-7
 	Current     int    // characters mastered at current rank
-	Required    int    // total needed for next rank
+	Required    int    // characters this rank spans, so the bar is Current/Required (at max rank, its threshold)
 	NextName    string // Chinese name of the next rank (empty at max rank)
 	NextEnglish string // English name of the next rank (empty at max rank)
 }
@@ -105,6 +105,7 @@ func IsMastered(p model.Page) bool {
 // (answered correctly at least once) and those mastered.
 type Counts struct {
 	Learned, Mastered int
+	Words             [chapters]int // each chapter's own words learned (chapters.yaml), chapter 1 first
 }
 
 // CountProgress counts the character pages being learned and mastered.
@@ -115,6 +116,7 @@ func CountProgress(pages []model.Page) Counts {
 			c.Learned++
 		}
 	}
+	countWords(&c, pages)
 	return c
 }
 
@@ -129,6 +131,21 @@ func CountMastered(pages []model.Page) int {
 	return count
 }
 
+// CurrentStageOf is the stage being worked on, nil once all are cleared:
+// what Calculate's Stage is, read without the rest of the state, for
+// callers that want only the stage (a town's every action on the phone).
+func CurrentStageOf(store *wiki.Store) (*Stage, error) {
+	pages, err := store.ListPages()
+	if err != nil {
+		return nil, err
+	}
+	cleared, err := store.ClearedStages()
+	if err != nil {
+		return nil, err
+	}
+	return CurrentStage(Stages(CountProgress(pages), cleared)), nil
+}
+
 // Calculate computes the complete gamification state from the wiki store.
 func Calculate(store *wiki.Store) (State, error) {
 	pages, err := store.ListPages()
@@ -139,7 +156,7 @@ func Calculate(store *wiki.Store) (State, error) {
 	counts := CountProgress(pages)
 	mastered := counts.Mastered
 
-	streak := store.Streak()
+	streak := store.Streak(time.Now())
 
 	cleared, err := store.ClearedStages()
 	if err != nil {
@@ -190,8 +207,8 @@ func Calculate(store *wiki.Store) (State, error) {
 		Bosses:       bosses,
 		NextBoss:     nextBoss,
 		Artifacts:    buildArtifacts(mastered, streak),
-		Quests:       buildQuests(mastered, streak, nextBoss),
-		Achievements: buildAchievements(studyStats{mastered, totalReviewed, streak, noLeech, habits, readCharSets(pages)}),
+		Quests:       buildQuests(counts, streak, store.TodayStats(time.Now()).CardsReviewed, nextBoss),
+		Achievements: buildAchievements(studyStats{mastered, totalReviewed, streak, noLeech, habits, readCharSets(pages), cleared}),
 		Lore:         buildLore(progress.Tribulation),
 	}, nil
 }
@@ -217,8 +234,8 @@ func calculateRank(mastered int) Rank {
 	for i := len(ranks) - 1; i >= 0; i-- {
 		if mastered >= ranks[i].threshold {
 			current := mastered - ranks[i].threshold
-			required := ranks[i].next
-			if required == 0 {
+			required := ranks[i].next - ranks[i].threshold
+			if ranks[i].next == 0 {
 				required = ranks[i].threshold
 				current = mastered
 			}
@@ -339,15 +356,16 @@ func buildArtifacts(mastered, streak int) []Artifact {
 	return artifacts
 }
 
-func buildQuests(mastered, streak int, nextBoss *Boss) []Quest {
+// buildQuests lists the day's quests; reviewedToday is today's answers.
+func buildQuests(counts Counts, streak, reviewedToday int, nextBoss *Boss) []Quest {
 	quests := []Quest{
 		{
 			Name:    "Diligent Scholar",
 			Chinese: "勤学者",
 			Desc:    "Complete 10 reviews today",
 			Target:  10,
-			Current: 0,
-			Done:    false,
+			Current: min(reviewedToday, 10),
+			Done:    reviewedToday >= 10,
 		},
 		{
 			Name:    "Steady Pilgrim",
@@ -360,13 +378,18 @@ func buildQuests(mastered, streak int, nextBoss *Boss) []Quest {
 	}
 
 	if nextBoss != nil {
+		// The boss's stage counts characters learned or mastered, as it opens.
+		verb, have := "master", counts.Have(nextBoss.Stage)
+		if CountsLearning(nextBoss.Stage) {
+			verb = "learn"
+		}
 		quests = append(quests, Quest{
 			Name:    "Demon Slayer",
 			Chinese: "击败妖怪",
-			Desc:    fmt.Sprintf("Unlock %s %s: master %d characters, then win the fight", nextBoss.Name, nextBoss.English, nextBoss.Required),
+			Desc:    fmt.Sprintf("Unlock %s %s: %s %d characters, then win the fight", nextBoss.Name, nextBoss.English, verb, nextBoss.Required),
 			Target:  nextBoss.Required,
-			Current: mastered,
-			Done:    mastered >= nextBoss.Required,
+			Current: have,
+			Done:    nextBoss.Unlocked,
 		})
 	}
 
@@ -375,6 +398,13 @@ func buildQuests(mastered, streak int, nextBoss *Boss) []Quest {
 
 // NeedText says what a locked stage still needs, e.g. "learn 6 more characters".
 func NeedText(s Stage, c Counts) string {
+	if ch := opener(s.Number); ch != nil {
+		n := ch.short(c)
+		if n == 1 {
+			return fmt.Sprintf("learn 1 more word of chapter %d", ch.Number)
+		}
+		return fmt.Sprintf("learn %d more words of chapter %d", n, ch.Number)
+	}
 	verb := "master"
 	if CountsLearning(s.Number) {
 		verb = "learn"
@@ -389,6 +419,9 @@ func NeedText(s Stage, c Counts) string {
 // HowToOpen says what moves a sealed stage's count: a character is learned
 // when a review moves it to a 2-day interval, mastered at 7 days.
 func HowToOpen(s Stage) string {
+	if opener(s.Number) != nil {
+		return "Review due words at camp (c, then r): a word counts as learned once right answers move it to 2+ days."
+	}
 	if CountsLearning(s.Number) {
 		return "Review due words at camp (c, then r): a character counts as learned once a right answer moves it to 2+ days."
 	}

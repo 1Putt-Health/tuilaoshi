@@ -36,11 +36,15 @@ wiki/forge.yaml
 wiki/vocabulary/chengyu-duels.md
 wiki/vocabulary/festivals.md
 
-# Claude Code local files: worktrees, settings, the session goal
-.claude/
+# Claude Code local files: worktrees, settings, the session goal; the
+# project skills in .claude/skills are shared
+.claude/*
+!.claude/skills/
 wiki/crash.log
 
 # iOS build output (the Go core framework, Xcode builds)
 ios/build/
+# The playable chapter, put there by scripts/ios-chapter.sh
+ios/chapter/
 ios/*.xcodeproj/
 ios/DerivedData/

@@ -7,16 +7,50 @@ import XCTest
 final class AccountTests: XCTestCase {
     private var saved: String?
     private var savedInvited: Any?
+    private var savedAgreed: Any?
 
     override func setUp() async throws {
         saved = Keychain.read()
         savedInvited = UserDefaults.standard.object(forKey: Account.invitedKey)
+        savedAgreed = UserDefaults.standard.object(forKey: ClaudeConsent.key)
+        UserDefaults.standard.removeObject(forKey: ClaudeConsent.key)
         Keychain.save("token-before")
     }
 
     override func tearDown() async throws {
         if let saved { Keychain.save(saved) } else { Keychain.delete() }
         UserDefaults.standard.set(savedInvited, forKey: Account.invitedKey)
+        UserDefaults.standard.set(savedAgreed, forKey: ClaudeConsent.key)
+    }
+
+    /// Signed in, nothing reaches Claude by any path until the learner
+    /// agrees, and signing out or deleting the account takes that back.
+    func testClaudeWaitsForTheLearnersLeave() async throws {
+        let account = Account { _, _ in }
+        XCTAssertTrue(account.signedIn)
+        XCTAssertNil(account.claude)
+        XCTAssertEqual(Engine.session.token, "", "the party and the mock test too")
+        XCTAssertTrue(ClaudeTrouble.signedOut("Chat").contains("turn on Claude"))
+
+        account.claudeAgreed = true
+        XCTAssertEqual(Engine.session.token, "token-before")
+        XCTAssertEqual(account.claude?.token, Account.server.isEmpty ? nil : "token-before")
+        XCTAssertTrue(Account().claudeAgreed, "a relaunch should remember it")
+
+        account.claudeAgreed = false
+        XCTAssertNil(account.claude)
+        XCTAssertEqual(Engine.session.token, "")
+
+        account.claudeAgreed = true
+        account.signOut()
+        XCTAssertFalse(account.claudeAgreed)
+        XCTAssertFalse(ClaudeConsent.given)
+
+        Keychain.save("token-before")
+        let again = Account { _, _ in }
+        again.claudeAgreed = true
+        await again.deleteAccount()
+        XCTAssertFalse(ClaudeConsent.given)
     }
 
     /// -signed-out hides the stored token from the account and from the
@@ -68,6 +102,21 @@ final class AccountTests: XCTestCase {
         XCTAssertFalse(account.deleted)
         XCTAssertEqual(account.error, "Couldn't delete the account: server: try again")
         XCTAssertEqual(Keychain.read(), "token-before")
+    }
+
+    func testAFailedPairingSaysWhyUntilOneWorks() async {
+        struct Offline: LocalizedError { var errorDescription: String? { "offline" } }
+        let failing = Account(pair: { _, _ in throw Offline() })
+        let none = await failing.pairingCode()
+        XCTAssertNil(none)
+        XCTAssertEqual(failing.error, "Couldn't get a pairing code: offline")
+        XCTAssertFalse(failing.pairing)
+
+        let account = Account(pair: { _, token in "code for \(token)" })
+        account.error = "Couldn't get a pairing code: offline"
+        let code = await account.pairingCode()
+        XCTAssertEqual(code, "code for token-before")
+        XCTAssertNil(account.error)
     }
 }
 

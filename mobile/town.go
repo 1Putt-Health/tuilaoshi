@@ -35,6 +35,7 @@ type visit struct {
 	haggle    *town.Haggle
 	errand    *town.Errand
 	rumour    *town.Rumour
+	waits     any // the haggle, errand or rumour whose answer is awaited
 }
 
 // rng is a new source of chance for a town's shuffles.
@@ -62,16 +63,16 @@ func (c *Core) openTown(id string) (journey.Town, *visit, error) {
 
 // currentStage is the tribulation being worked on; 0 once all are cleared.
 func (c *Core) currentStage() (int, error) {
-	state, err := journey.Calculate(c.store)
-	if err != nil || state.Stage == nil {
+	s, err := journey.CurrentStageOf(c.store)
+	if err != nil || s == nil {
 		return 0, err
 	}
-	return state.Stage.Number, nil
+	return s.Number, nil
 }
 
 // ReachStage records tribulations 1 to n-1 cleared today, and enough
 // characters known to open tribulation n (wiki.Store.MarkKnown), so the
-// journey stands at it. It is for the app's UI tests, which launch with
+// journey stands at it, its scene read and the record written up to it. It is for the app's UI tests, which launch with
 // -fresh-progress -reach-stage N and need a town or a tribulation a new
 // pilgrim hasn't reached.
 func (c *Core) ReachStage(n int) error {
@@ -97,8 +98,13 @@ func (c *Core) ReachStage(n int) error {
 		if err := c.store.RecordStageCleared(i, time.Now()); err != nil {
 			return err
 		}
+		if ch := journey.ChapterAt(i); ch != nil {
+			if err := c.store.WriteRecord(i, ch.Record.Text()); err != nil {
+				return err
+			}
+		}
 	}
-	return nil
+	return c.store.MarkSceneSeen(n) // the tribulation fights at once
 }
 
 func marshal(v any) (string, error) {
@@ -303,8 +309,9 @@ func (c *Core) OpenPurchase(id string, sandals bool) (string, error) {
 }
 
 // Purchase says the request with a measure word and buys, as JSON: right
-// (the measure word), correct, what was said, the shopkeeper's laugh at a
-// wrong one (zh, en), and the note on what was bought.
+// (the measure word), correct, sold (false when the purse was short), what
+// was said, the shopkeeper's laugh at a wrong one (zh, en), and the note on
+// what was bought.
 func (c *Core) Purchase(id, measure string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -316,12 +323,12 @@ func (c *Core) Purchase(id, measure string) (string, error) {
 		return "", fmt.Errorf("nothing is being bought in %s", t.Name)
 	}
 	p := *v.purchase
-	note, err := p.Buy(c.store, t, measure)
+	note, sold, err := p.Buy(c.store, t, measure)
 	if err != nil {
 		return "", err
 	}
 	v.purchase = nil
-	out := map[string]any{"right": p.Right, "correct": measure == p.Right, "said": p.Asked(measure), "note": note}
+	out := map[string]any{"right": p.Right, "correct": measure == p.Right, "sold": sold, "said": p.Asked(measure), "note": note}
 	if measure != p.Right {
 		out["laugh"], out["laughEnglish"] = p.Laugh()
 	}

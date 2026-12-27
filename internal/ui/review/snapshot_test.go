@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -55,14 +56,14 @@ func TestLeavingEarlyKeepsTheAnswersGiven(t *testing.T) {
 	if m.cursor != 1 {
 		t.Fatalf("still on card %d", m.cursor)
 	}
-	if store.TodayStats().CardsReviewed != 0 {
+	if store.TodayStats(time.Now()).CardsReviewed != 0 {
 		t.Fatal("saved before leaving")
 	}
 	m = m.Leave()
-	if got := store.TodayStats(); got.CardsReviewed != 1 || got.Correct != 1 {
+	if got := store.TodayStats(time.Now()); got.CardsReviewed != 1 || got.Correct != 1 {
 		t.Errorf("after leaving early: %+v", got)
 	}
-	if m = m.Leave(); store.TodayStats().CardsReviewed != 1 {
+	if m = m.Leave(); store.TodayStats(time.Now()).CardsReviewed != 1 {
 		t.Error("leaving twice saved the answer twice")
 	}
 }
@@ -93,6 +94,18 @@ func TestALongQueueFitsTheWindow(t *testing.T) {
 			if lipgloss.Width(l) > size[0] {
 				t.Errorf("%dx%d: a line %d wide: %s", size[0], size[1], lipgloss.Width(l), l)
 			}
+		}
+	}
+}
+
+// A window too short to scroll a list of one or two cards shows them all.
+func TestAShortWindowShowsAShortQueue(t *testing.T) {
+	store := uitest.Wiki(t, map[string]string{"characters/shu1.md": uitest.OverdueCharacter})
+	for _, h := range []int{6, 10} {
+		m := New(store, claude.New(), nil, input.NewDict()).SetSize(80, h)
+		m, _ = m.Update(loadDueMsg{})
+		if v := m.View(); !strings.Contains(v, "书") {
+			t.Errorf("height %d: the card isn't listed\n%s", h, v)
 		}
 	}
 }

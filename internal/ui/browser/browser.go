@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 
+	"github.com/therealsiege/tuilaoshi/internal/lookup"
 	"github.com/therealsiege/tuilaoshi/internal/ui"
 	"github.com/therealsiege/tuilaoshi/internal/wiki"
 )
@@ -27,7 +28,7 @@ const renderCacheSize = 200
 type Model struct {
 	store   *wiki.Store
 	gkeys   ui.GlobalKeys
-	entries []entry
+	entries []lookup.Entry
 	shown   []int // indices into entries that match the search
 	cursor  int   // index into shown
 	offset  int   // first shown row visible in the list
@@ -52,11 +53,17 @@ func New(store *wiki.Store) Model {
 
 func (m Model) Init() tea.Cmd { return nil }
 
-// SetSize updates the terminal dimensions.
+// SetSize updates the terminal dimensions, keeping the selected row in view
+// and the place in the open page (the same share of it, if it wraps again).
 func (m Model) SetSize(w, h int) Model {
 	m.width, m.height = w, h
+	top, lines := m.viewport.YOffset, m.viewport.TotalLineCount()
 	m.layoutViewport()
+	m.follow()
 	m.showCurrent()
+	if top > 0 && lines > 0 {
+		m.viewport.SetYOffset(top * m.viewport.TotalLineCount() / lines)
+	}
 	return m
 }
 
@@ -64,7 +71,7 @@ func (m Model) SetSize(w, h int) Model {
 func (m Model) Refresh() Model {
 	pages, err := m.store.ListPages()
 	m.loadErr = err
-	m.entries = buildIndex(pages)
+	m.entries = lookup.Index(pages)
 	m.query, m.searching, m.focus = "", false, focusList
 	m.rendered = map[string]string{}
 	m.applySearch()
@@ -81,6 +88,10 @@ func (m Model) StartSearch() Model {
 // it rather than leaving the browser.
 func (m Model) Searching() bool { return m.searching }
 
+// OwnsEsc reports whether esc stays in the browser: it closes the search
+// box, or clears a search that is set, before it leaves.
+func (m Model) OwnsEsc() bool { return m.searching || m.query != "" }
+
 func (m *Model) applySearch() {
 	if m.query == "" {
 		m.shown = make([]int, len(m.entries))
@@ -88,7 +99,7 @@ func (m *Model) applySearch() {
 			m.shown[i] = i
 		}
 	} else {
-		m.shown = match(m.entries, m.query)
+		m.shown = lookup.Match(m.entries, m.query)
 	}
 	m.cursor, m.offset = 0, 0
 	m.showCurrent()
@@ -101,6 +112,11 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	}
 	if m.searching {
 		return m.updateSearch(k)
+	}
+	if k.Type == tea.KeyEsc && m.query != "" {
+		m.focus, m.query = focusList, ""
+		m.applySearch()
+		return m, nil
 	}
 	if m.focus == focusContent {
 		return m.updateContent(k)
@@ -134,7 +150,7 @@ func (m Model) updateSearch(k tea.KeyMsg) (Model, tea.Cmd) {
 	switch k.Type {
 	case tea.KeyRunes, tea.KeySpace:
 		m.query += string(k.Runes)
-		if k.Type == tea.KeySpace {
+		if k.Type == tea.KeySpace && len(k.Runes) == 0 { // a terminal's space carries its ' '
 			m.query += " "
 		}
 		m.applySearch()
@@ -180,13 +196,18 @@ func (m *Model) move(by int) {
 		return
 	}
 	m.cursor = min(max(m.cursor+by, 0), len(m.shown)-1)
-	rows := m.listRows()
+	m.follow()
+	m.showCurrent()
+}
+
+// follow scrolls the list so the selected row is inside it.
+func (m *Model) follow() {
+	rows := max(m.listRows(), 1)
 	if m.cursor < m.offset {
 		m.offset = m.cursor
 	} else if m.cursor >= m.offset+rows {
 		m.offset = m.cursor - rows + 1
 	}
-	m.showCurrent()
 }
 
 // showCurrent renders the selected page into the viewport, from the cache
@@ -196,11 +217,12 @@ func (m *Model) showCurrent() {
 		m.viewport.SetContent("")
 		return
 	}
-	p := m.entries[m.shown[m.cursor]].page
+	p := m.entries[m.shown[m.cursor]].Page
+	r := m.markdown() // first: a new width empties the cache
 	out, ok := m.rendered[p.Path]
 	if !ok {
 		out = p.Body
-		if r := m.markdown(); r != nil {
+		if r != nil {
 			if s, err := r.Render(p.Body); err == nil {
 				out = s
 			}
@@ -218,7 +240,7 @@ func (m *Model) showCurrent() {
 // It uses a fixed dark style: the "auto" style queries the terminal, which
 // is slow and can hang over mosh.
 func (m *Model) markdown() *glamour.TermRenderer {
-	w := max(m.viewport.Width-2, 20)
+	w := max(m.viewport.Width-2, 10)
 	if m.renderer != nil && m.rendererW == w {
 		return m.renderer
 	}
