@@ -9,52 +9,101 @@ struct SessionView: View {
     @FocusState private var typing: Bool
     @State private var shadowing: Card?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(Engine.self) private var engine
+    /// Where the pilgrim stands: the region painted behind the cards.
+    @State private var region: String?
 
     var body: some View {
-        VStack(spacing: 16) {
+        ZStack {
+            PaintedBackdrop(region: region)
             if session.loading {
                 ProgressView("Finding due cards…")
             } else if let error = session.error {
                 ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(error))
-            } else if let card = session.card {
-                // Scrolls at large text sizes, with the controls kept below
-                // it: Hard and Easy have no swipe (#893).
-                ScrollView {
-                    VStack(spacing: 16) {
-                        progress
-                        face(card)
-                            .offset(x: drag.width)
-                            .rotationEffect(.degrees(drag.width / 25))
-                            .gesture(swipe)
-                        if session.revealed {
-                            Text("Or swipe: right for good, left for again").font(.caption).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    if session.card != nil { progress }
+                    // Scrolls at large text sizes, with the controls kept
+                    // below it: Hard and Easy have no swipe (#893).
+                    GeometryReader { geo in
+                        // The painting's share; a set one, so the word stays
+                        // where it is when the answer shows.
+                        let gap = typing || typeSize.isAccessibilitySize ? 16 : geo.size.height * 0.36
+                        ScrollView {
+                            panel
+                                .frame(minHeight: max(0, geo.size.height - gap), alignment: .top)
+                                .background {
+                                    VStack(spacing: 0) {
+                                        Theme.fade.frame(height: 48)
+                                        Theme.mist
+                                    }
+                                    .padding(.top, -48)
+                                }
+                                .padding(.top, gap)
                         }
+                        .scrollBounceBehavior(.basedOnSize)
+                    }
+                    if let card = session.card {
+                        VStack(spacing: 8) {
+                            if let note = session.saveNote {
+                                Text(note).font(.footnote).foregroundStyle(Theme.cinnabar).multilineTextAlignment(.center)
+                            }
+                            controls(card)
+                        }
+                        .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
+                        .background(Theme.mist)
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                if let note = session.saveNote {
-                    Text(note).font(.footnote).foregroundStyle(Theme.cinnabar).multilineTextAlignment(.center)
-                }
-                controls(card)
-            } else {
-                summary
             }
         }
-        .padding()
+        .foregroundStyle(Theme.ink)
+        .environment(\.colorScheme, .light) // the mist and the paintings are light
         .navigationTitle(session.mode.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.light, for: .navigationBar)
         .sensoryFeedback(.selection, trigger: session.index)
         .task { await session.load() }
+        .task {
+            let here = try? await engine.road().region.id // none: the mist alone
+            withAnimation(.easeOut(duration: 0.4)) { region = here }
+        }
         .sheet(item: $shadowing) { card in
             ShadowView(line: card.sentence ?? card.chinese, pinyin: card.sentence == nil ? card.pinyin : "")
         }
         .onDisappear { Task { await session.finish() } }
     }
 
+    /// The card, or the session's end, on mist that fades into the painting.
+    private var panel: some View {
+        Group {
+            if let card = session.card {
+                VStack(spacing: 16) {
+                    face(card)
+                        .offset(x: drag.width)
+                        .rotationEffect(.degrees(drag.width / 25))
+                        .gesture(swipe)
+                    if session.revealed {
+                        Text("Or swipe: right for good, left for again").font(.caption).foregroundStyle(Theme.soft)
+                    }
+                }
+            } else {
+                summary
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+    }
+
     private var progress: some View {
         ProgressView(value: Double(session.index), total: Double(max(session.cards.count, 1))) {
-            Text("\(session.index + 1) of \(session.cards.count)").font(.caption).foregroundStyle(.secondary)
+            Text("\(session.index + 1) of \(session.cards.count)").font(.subheadline.weight(.semibold))
         }
+        .tint(Theme.deepJade)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Theme.mist.opacity(0.94), in: .rect(cornerRadius: 14))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // it lies over the painting
+        .padding(.horizontal, 20).padding(.vertical, 8)
     }
 
     @ViewBuilder
@@ -65,7 +114,7 @@ struct SessionView: View {
                 if card.new == true && !session.revealed {
                     Text("New word").font(.caption.bold()).foregroundStyle(Theme.jade).accessibilityIdentifier("card.new")
                 }
-                Text(card.chinese).font(.system(size: 64))
+                word(card.chinese, size: 80)
                 if card.new == true && !session.revealed { Pinyin.coloured(card.pinyin).font(.title2.italic()) }
                 if session.revealed { answer(card, showChinese: false) }
             case .production:
@@ -92,16 +141,14 @@ struct SessionView: View {
                 if session.revealed { answer(card, showChinese: true) }
             case .sentence:
                 Text(card.cloze ?? "").font(.title2).multilineTextAlignment(.center)
-                Text(card.english).font(.subheadline).foregroundStyle(.secondary)
+                Text(card.english).font(.subheadline).foregroundStyle(Theme.soft)
                 if session.revealed {
                     Text(card.sentence ?? "").font(.title3)
                     answer(card, showChinese: true)
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 260)
-        .padding()
-        .background(.background.secondary, in: .rect(cornerRadius: 20))
+        .frame(maxWidth: .infinity, minHeight: 220, alignment: .top)
         .contentShape(.rect)
         .onTapGesture { if session.mode.asking(card) != .production { session.revealed = true } }
         .id(card.id)
@@ -115,7 +162,7 @@ struct SessionView: View {
                 Label(grade.correct ? "Claude: that works" : "Claude: not quite", systemImage: "sparkles")
                     .foregroundStyle(grade.correct ? Theme.jade : Theme.cinnabar)
                 Text(grade.feedback).font(.callout).multilineTextAlignment(.center)
-                Text("Claude suggests \(Self.ratings[min(max(grade.rating, 0), 3)]).").font(.caption).foregroundStyle(.secondary)
+                Text("Claude suggests \(Self.ratings[min(max(grade.rating, 0), 3)]).").font(.caption).foregroundStyle(Theme.soft)
             }
         } else if session.typed.trimmingCharacters(in: .whitespaces).isEmpty {
             EmptyView()
@@ -128,34 +175,39 @@ struct SessionView: View {
             .disabled(session.askingClaude)
         } else {
             Text(ClaudeTrouble.signedOut("Asking Claude about an answer that isn't exact"))
-                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.caption).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
         }
         if let note = session.claudeNote {
             Text(note).font(.caption).foregroundStyle(Theme.cinnabar).multilineTextAlignment(.center)
         }
     }
 
+    /// The Chinese, large; a grammar card's pattern is long and shrinks.
+    private func word(_ text: String, size: CGFloat) -> some View {
+        Text(text).font(Theme.heading(size)).lineLimit(3).minimumScaleFactor(0.4).multilineTextAlignment(.center)
+    }
+
     static let ratings = ["Again", "Hard", "Good", "Easy"]
 
     private func answer(_ card: Card, showChinese: Bool) -> some View {
         VStack(spacing: 6) {
-            if showChinese { Text(card.chinese).font(.system(size: 48)) }
+            if showChinese { word(card.chinese, size: 56) }
             Pinyin.coloured(card.pinyin).font(.title2.italic())
             Text(card.english).font(.title3).multilineTextAlignment(.center)
             if let ex = card.examples?.first, session.mode.asking(card) != .sentence {
-                Text(ex.hasPrefix("- ") ? String(ex.dropFirst(2)) : ex).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(ex.hasPrefix("- ") ? String(ex.dropFirst(2)) : ex).font(.callout).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
             }
             // Stacked at accessibility sizes, where side by side they break
             // mid-word ("Rea / d / alo / ud").
-            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 20))
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
             row {
                 Button { Speaker.chinese(card.sentence ?? card.chinese) } label: {
                     Label("Read aloud", systemImage: "speaker.wave.2")
                 }
                 Button { shadowing = card } label: { Label("Shadow", systemImage: "mic") }
             }
-            .font(.callout)
-            .padding(.top, 4)
+            .buttonStyle(OutlineButton())
+            .padding(.top, 8)
         }
     }
 
@@ -169,26 +221,24 @@ struct SessionView: View {
             }
         } else if session.mode.asking(card) == .production {
             Button("Check") { session.revealed = true; typing = false }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(WideButton())
         } else {
             Button("Show answer") { session.revealed = true }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(WideButton())
         }
     }
-
-    private static let tints = [Theme.cinnabar, Theme.ochre, Theme.jade, Theme.slate]
 
     /// Four in a row, or one column at accessibility text sizes, where four
     /// in a row read "A…" / "G…" (#893).
     private func ratings(_ values: ClosedRange<Int>) -> some View {
-        ForEach(Array(values), id: \.self) { rating(Self.ratings[$0], $0, Self.tints[$0]) }
+        ForEach(Array(values), id: \.self) { rating(Self.ratings[$0], $0) }
     }
 
-    private func rating(_ title: String, _ value: Int, _ tint: Color) -> some View {
+    private func rating(_ title: String, _ value: Int) -> some View {
         Button { Task { await session.rate(value) } } label: {
-            Text(title).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
+            Text(title).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .buttonStyle(.bordered).tint(tint).controlSize(.large)
+        .buttonStyle(TileButton(usual: value == 2))
         .accessibilityLabel(title)
     }
 
@@ -204,28 +254,27 @@ struct SessionView: View {
 
     private var summary: some View {
         let right = session.answers.filter(\.correct).count
-        return ContentUnavailableView {
-            Label(session.answers.isEmpty ? "Nothing due" : "Session done", systemImage: "checkmark.seal")
-        } description: {
+        return VStack(spacing: 14) {
+            Text(session.answers.isEmpty ? "Nothing due" : "Session done").font(Theme.heading(34))
             Text(session.answers.isEmpty
                  ? "No cards are due for this mode right now."
                  : "\(right) of \(session.answers.count) remembered. "
                     + (!session.unsaved ? "They're saved, and camp is updated." : "Each answer is saved."))
             if let note = session.saveNote { Text(note).foregroundStyle(Theme.cinnabar) }
-        } actions: {
             if session.saveNote != nil, session.unsaved {
                 Button("Try again") { Task { await session.finish() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(WideButton())
                     .disabled(session.saving)
                     .accessibilityIdentifier("study.saveAgain")
             }
             if session.mode != .sentence {
                 Button("Study 10 more new words") { Task { await session.studyAhead() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(OutlineButton())
                     .disabled(session.saving)
                     .accessibilityIdentifier("study.ahead")
             }
         }
+        .multilineTextAlignment(.center)
     }
 }
 
