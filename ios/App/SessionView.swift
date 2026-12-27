@@ -61,13 +61,10 @@ struct SessionView: View {
         .environment(\.colorScheme, .light) // the mist and the paintings are light
         .navigationTitle(session.mode.title)
         .navigationBarTitleDisplayMode(.inline)
-        // A pale bar, not a hidden one: iOS keeps to the light scheme, and so
-        // to dark words, only on a bar that shows. It fades, or its edge
-        // would cut a dark painting.
-        .toolbarBackground(
-            LinearGradient(stops: [.init(color: Theme.mist.opacity(0.8), location: 0.65), .init(color: Theme.mist.opacity(0), location: 1)],
-                           startPoint: .top, endPoint: .bottom),
-            for: .navigationBar)
+        // Shown but all but clear: iOS keeps to the light scheme, and so to
+        // dark words, only on a bar that shows, and a paler one's edge cuts
+        // a dark painting. The backdrop's own mist lies behind the title.
+        .toolbarBackground(Theme.mist.opacity(0.01), for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
         .sensoryFeedback(.selection, trigger: session.index)

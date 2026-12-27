@@ -34,8 +34,13 @@ final class StudyTextSizeUITests: XCTestCase {
                                     "the card's prompt should start below the navigation bar")
         let readAloud = app.buttons["Read aloud"]
         let again = app.buttons["Again"]
-        for _ in 0..<8 where !readAloud.isHittable || readAloud.frame.maxY > again.frame.minY {
-            app.scrollViews.firstMatch.swipeUp()
+        // Short drags: a small phone shows so little of the card at this size
+        // that a swipe carries the button past.
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<20 where !readAloud.isHittable || readAloud.frame.maxY > again.frame.minY {
+            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                       withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         let b = XCTAttachment(screenshot: app.screenshot())
         b.name = "study-answer-large-text-scrolled"
