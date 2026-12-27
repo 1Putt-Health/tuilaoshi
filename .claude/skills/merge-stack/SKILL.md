@@ -59,7 +59,7 @@ make check && make lint && git commit --no-edit && git push
 
 - Golden files that conflict: take master's, then `UPDATE_GOLDEN=1 go test
   ./internal/ui/<pkg>` and read the diff (`golden` skill).
-- Generated ios/*.xcodeproj is never committed; regenerate with xcodegen.
+- Regenerate ios/*.xcodeproj with xcodegen (internal/reporules fails if it is tracked).
 - Name the merge commit `Merge master into <branch>, <what you reconciled>`.
 - iOS touched: `scripts/sim-test.sh` before pushing (`ios-test` skill).
 - A non-trivial resolution changes the reviewed code: say so on the PR and

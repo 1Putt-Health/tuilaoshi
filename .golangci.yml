@@ -2,10 +2,36 @@ version: "2"
 
 linters:
   default: standard
+  enable:
+    - depguard
   settings:
     errcheck:
       # `_ = store.WriteSession(...)` hid failed saves; handle or surface the error instead.
       check-blank: true
+    depguard:
+      rules:
+        # The game's rules live in UI-free packages so the iPhone (mobile/)
+        # and the Mac terminal share them (the port-to-ios skill). Only the
+        # terminal screens (internal/ui, internal/app) draw with Bubble Tea.
+        rules-without-ui:
+          list-mode: lax
+          files:
+            - "**/internal/**/*.go"
+            - "**/mobile/*.go"
+            - "!**/internal/ui/**"
+            - "!**/internal/app/**"
+            - "!$test"
+            # Shrink-only: files that drew on screen before the rule.
+            - "!**/internal/assess/mock.go"
+          deny:
+            - pkg: github.com/charmbracelet/bubbletea
+              desc: "move the rule into this UI-free package and draw it in internal/ui; the iPhone can't use Bubble Tea"
+            - pkg: github.com/charmbracelet/bubbles
+              desc: "move the rule into this UI-free package and draw it in internal/ui; the iPhone can't use Bubble Tea"
+            - pkg: github.com/charmbracelet/lipgloss
+              desc: "return plain data and style it in internal/ui; the iPhone can't use lipgloss"
+            - pkg: github.com/therealsiege/tuilaoshi/internal/ui
+              desc: "rules must not depend on the terminal screens: move what is shared into a UI-free package"
 
 issues:
   # Report every finding; the defaults hide repeats of the same message.
