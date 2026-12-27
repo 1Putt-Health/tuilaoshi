@@ -29,6 +29,8 @@ mandarin-wiki/
 └── .gitignore
 ```
 
+wiki/ holds about 6,000 content pages (5,800 of them in wiki/characters): learning data, not code. Leave it out when searching for code: `rg PATTERN --glob '!wiki/**'`.
+
 ## Page Conventions
 
 - All wiki pages are markdown
