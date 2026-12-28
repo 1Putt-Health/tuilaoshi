@@ -146,8 +146,13 @@ func CurrentStageOf(store *wiki.Store) (*Stage, error) {
 	return CurrentStage(Stages(CountProgress(pages), cleared)), nil
 }
 
-// Calculate computes the complete gamification state from the wiki store.
-func Calculate(store *wiki.Store) (State, error) {
+// Calculate computes the complete gamification state from the wiki store,
+// as of now.
+func Calculate(store *wiki.Store) (State, error) { return CalculateAt(store, time.Now()) }
+
+// CalculateAt computes the gamification state as of now, read once, so the
+// streak and today's reviews agree on the day even across midnight (#948).
+func CalculateAt(store *wiki.Store, now time.Time) (State, error) {
 	pages, err := store.ListPages()
 	if err != nil {
 		return State{}, err
@@ -156,7 +161,7 @@ func Calculate(store *wiki.Store) (State, error) {
 	counts := CountProgress(pages)
 	mastered := counts.Mastered
 
-	streak := store.Streak(time.Now())
+	streak := store.Streak(now)
 
 	cleared, err := store.ClearedStages()
 	if err != nil {
@@ -207,7 +212,7 @@ func Calculate(store *wiki.Store) (State, error) {
 		Bosses:       bosses,
 		NextBoss:     nextBoss,
 		Artifacts:    buildArtifacts(mastered, streak),
-		Quests:       buildQuests(counts, streak, store.TodayStats(time.Now()).CardsReviewed, nextBoss),
+		Quests:       buildQuests(counts, streak, store.TodayStats(now).CardsReviewed, nextBoss),
 		Achievements: buildAchievements(studyStats{mastered, totalReviewed, streak, noLeech, habits, readCharSets(pages), cleared}),
 		Lore:         buildLore(progress.Tribulation),
 	}, nil

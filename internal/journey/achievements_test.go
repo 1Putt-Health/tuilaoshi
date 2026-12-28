@@ -271,11 +271,11 @@ func TestDiligentScholarCountsTodaysReviews(t *testing.T) {
 	for i := range items {
 		items[i] = model.SessionItem{CardID: "c00", UserAnswer: "word", Correct: true, Difficulty: model.DiffGood}
 	}
-	now := time.Now()
+	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.Local) // a fixed day: a run across midnight once failed (#948)
 	if err := store.WriteSession(model.Session{StartedAt: now, EndedAt: now.Add(time.Minute), Type: "drill", Items: items}); err != nil {
 		t.Fatal(err)
 	}
-	s, err := Calculate(store)
+	s, err := CalculateAt(store, now.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
