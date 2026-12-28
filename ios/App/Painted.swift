@@ -1,0 +1,75 @@
+import SwiftUI
+
+/// A region's painting across the top of a screen, melting into the mist
+/// that covers the rest: the full-screen paintings' look, for screens that
+/// aren't a battle (BattlePainting). It holds still behind the keyboard.
+struct PaintedBackdrop: View {
+    /// The region painted, by its id; bare mist until it is known.
+    let region: String?
+    /// How much of the screen the painting takes, from the top.
+    var share: CGFloat = 0.5
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Theme.mist
+                if let region, let painting = UIImage(named: "vista-\(region)") {
+                    Image(uiImage: painting).resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height * share)
+                        .clipped()
+                        // Pale at the top, for the bar's title over dark skies.
+                        .overlay(alignment: .top) {
+                            LinearGradient(colors: [Theme.mist.opacity(0.9), Theme.mist.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 130)
+                        }
+                        .overlay(alignment: .bottom) { Theme.fade.frame(height: 110) }
+                        .transition(.opacity)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+/// The one thing to do next: a wide cinnabar button.
+struct WideButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold)).foregroundStyle(.white).multilineTextAlignment(.center)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(Theme.cinnabar.opacity(configuration.isPressed ? 0.8 : 1), in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
+    }
+}
+
+/// A choice among a few, on a tile; the usual one stands out in jade.
+struct TileButton: ButtonStyle {
+    var usual = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .padding(.horizontal, 8).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .foregroundStyle(usual ? .white : Theme.ink)
+            .background(usual ? Theme.deepJade : Theme.tile, in: .rect(cornerRadius: 14))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(.rect(cornerRadius: 14))
+    }
+}
+
+/// Something to do on the side: an outline in jade.
+struct OutlineButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold)).foregroundStyle(Theme.deepJade)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.deepJade, lineWidth: 1.5))
+            .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
+            .contentShape(.rect(cornerRadius: 14))
+    }
+}

@@ -29,13 +29,18 @@ final class StudyTextSizeUITests: XCTestCase {
         // A card that can't fit spilled out of its own frame: the prompt
         // rose over the navigation bar, and the Read aloud row fell under
         // the ratings, which shrank to "…".
-        let prompt = app.staticTexts["hello"].firstMatch
+        let prompt = app.staticTexts["card.prompt"]
         XCTAssertGreaterThanOrEqual(prompt.frame.minY, app.navigationBars.firstMatch.frame.maxY,
                                     "the card's prompt should start below the navigation bar")
         let readAloud = app.buttons["Read aloud"]
         let again = app.buttons["Again"]
-        for _ in 0..<8 where !readAloud.isHittable || readAloud.frame.maxY > again.frame.minY {
-            app.scrollViews.firstMatch.swipeUp()
+        // Short drags: a small phone shows so little of the card at this size
+        // that a swipe carries the button past.
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<20 where !readAloud.isHittable || readAloud.frame.maxY > again.frame.minY {
+            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                       withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         let b = XCTAttachment(screenshot: app.screenshot())
         b.name = "study-answer-large-text-scrolled"
@@ -70,8 +75,9 @@ final class StudyTextSizeUITests: XCTestCase {
 
     private func tapInView(_ app: XCUIApplication, _ id: String) {
         let button = app.buttons[id]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(id) should exist")
-        for _ in 0..<12 where !button.isHittable { app.swipeUp() }
+        // A list makes its lower rows only as they scroll near.
+        if !button.waitForExistence(timeout: 10) { app.swipeUp() }
+        for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
         button.tap()
     }
 }

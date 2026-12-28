@@ -79,7 +79,7 @@ final class StudyUITests: XCTestCase {
         for n in 1...3 {
             let check = app.buttons["Check"], show = app.buttons["Show answer"]
             let asked = NSPredicate { _, _ in check.exists || show.exists }
-            wait(for: [XCTNSPredicateExpectation(predicate: asked, object: nil)], timeout: 10)
+            wait(for: [XCTNSPredicateExpectation(predicate: asked, object: nil)], timeout: 30) // GitHub's simulators are slow
             if check.exists {
                 app.textFields.firstMatch.tap()
                 app.textFields.firstMatch.typeText("书\n")
