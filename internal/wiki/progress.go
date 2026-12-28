@@ -98,7 +98,10 @@ func (s *Store) progress() (*sql.DB, error) {
 			err = s.backupDaily(db, time.Now())
 		}
 		if err == nil {
-			err = utcReviews(db) // after the day's backup, which keeps the stamps as they were
+			// After the day's backup, which keeps the stamps as they were. A
+			// failed rewrite doesn't stop the game: the queries compare by the
+			// clock, and the next open tries again.
+			_ = utcReviews(db) //nolint:errcheck // see above
 		}
 		if err != nil {
 			s.dbErr = fmt.Errorf("open %s: %w", progressFile, err)

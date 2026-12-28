@@ -165,3 +165,82 @@ func TestSyncKeepsTheLaterAnswerAcrossOffsets(t *testing.T) {
 		}
 	}
 }
+
+// insertReviews puts rows into a progress file as an older build left them.
+func insertReviews(t *testing.T, store *Store, rows ...[2]string) {
+	t.Helper()
+	db, err := store.progress()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if _, err := db.Exec(`INSERT INTO reviews (card_id, at, rating, interval_was, interval_now) VALUES (?, ?, 2, 4, 10)`, r[0], r[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func reopen(t *testing.T, store *Store) *Store {
+	t.Helper()
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(store.Dir)
+	t.Cleanup(func() { _ = s.Close() }) //nolint:errcheck // test cleanup
+	return s
+}
+
+// A device on a build from before #102 that synced with an updated one
+// holds its own answer twice: in its offset, and the copy that came back
+// in UTC. On open that is one review again; two answers in one second on
+// one device stay two. A second open changes nothing.
+func TestAReviewHeldInTwoFormsIsKeptOnce(t *testing.T) {
+	store := newTestStore(t)
+	insertReviews(t, store,
+		[2]string{"x", "2026-12-03T23:30:00-06:00"}, [2]string{"x", "2026-12-04T05:30:00Z"},
+		[2]string{"y", "2026-12-03T23:40:00-06:00"}, [2]string{"y", "2026-12-03T23:40:00-06:00"})
+	want := []string{"2026-12-04T05:30:00Z", "2026-12-04T05:40:00Z", "2026-12-04T05:40:00Z"}
+	for range 2 {
+		store = reopen(t, store)
+		got := reviewTimes(t, store)
+		if len(got) != len(want) {
+			t.Fatalf("review times %q, want %q", got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("review %d at %q, want %q", i, got[i], want[i])
+			}
+		}
+	}
+}
+
+// The other side of that sync: an export from such a device lists the
+// answer in both forms, and importing it adds nothing.
+func TestAnExportWithOneReviewInTwoFormsAddsNothing(t *testing.T) {
+	store := newTestStore(t)
+	insertReviews(t, store, [2]string{"x", "2026-12-04T05:30:00Z"})
+	dir := t.TempDir()
+	csv := "card_id,at,rating,interval_was,interval_now\n" +
+		"x,2026-12-03T23:30:00-06:00,2,4,10\n" +
+		"x,2026-12-04T05:30:00Z,2,4,10\n"
+	if err := os.WriteFile(filepath.Join(dir, exportReviews), []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.progress()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := importReviews(tx, filepath.Join(dir, exportReviews)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got := reviewTimes(t, store); len(got) != 1 {
+		t.Errorf("review times %q, want the one review once", got)
+	}
+}
