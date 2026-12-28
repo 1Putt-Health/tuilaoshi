@@ -5,8 +5,6 @@ import XCTest
 /// session's end. Each keeps its screenshot.
 @MainActor
 final class StudyScreensUITests: XCTestCase {
-    override func tearDown() async throws { XCUIDevice.shared.appearance = .light }
-
     func testAReviewToItsEnd() throws {
         let app = study("review")
         let show = app.buttons["Show answer"]
@@ -36,8 +34,10 @@ final class StudyScreensUITests: XCTestCase {
         save(app, "study-typed")
     }
 
+    /// Dark only when the simulator is: XCUIDevice's appearance didn't take on
+    /// GitHub's. First run `xcrun simctl ui <id> appearance dark`.
     func testDarkModeStaysReadable() throws {
-        let app = study("production", dark: true)
+        let app = study("production")
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10))
         save(app, "study-dark")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -70,16 +70,12 @@ final class StudyScreensUITests: XCTestCase {
     }
 
     /// Study in one mode on a fresh install, silent.
-    private func study(_ mode: String, _ arguments: [String] = [], dark: Bool = false) -> XCUIApplication {
+    private func study(_ mode: String, _ arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-fresh-progress", "-quiet"] + arguments
         app.launch()
         XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 60))
-        if dark {
-            XCUIDevice.shared.appearance = .dark // set before the launch, it did not take
-            save(app, "study-dark-camp")
-        }
         for id in ["door.study", "mode.\(mode)"] {
             let button = app.buttons[id]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "\(id) should exist")

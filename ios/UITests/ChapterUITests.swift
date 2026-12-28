@@ -29,7 +29,9 @@ final class ChapterUITests: XCTestCase {
         let stone = app.buttons.matching(NSPredicate(format: "identifier == 'word' AND label CONTAINS %@", "石头")).firstMatch
         XCTAssertTrue(stone.waitForExistence(timeout: 10), "the scene should open on the stone")
         save(app, "chapter-1-scene-\(size)")
-        for _ in 0..<8 where !stone.isHittable { app.swipeUp() }
+        // A word half under the button counts as hittable, and its tap lands on the button.
+        let under = app.buttons["chapter.done"]
+        for _ in 0..<12 where !stone.isHittable || stone.frame.maxY > under.frame.minY { app.swipeUp(velocity: .slow) }
         stone.tap()
         XCTAssertTrue(app.buttons["I didn't know it"].waitForExistence(timeout: 5), "the gloss should open")
         save(app, "chapter-1-gloss-\(size)")
