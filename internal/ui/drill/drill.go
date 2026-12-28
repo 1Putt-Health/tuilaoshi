@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"math/rand"
+	"slices"
 	"strconv"
 	"time"
 
@@ -95,7 +96,10 @@ type Model struct {
 	err     error
 	saveErr error // first failed save this drill, shown until the next drill
 	unsaved error // the card's rating couldn't be saved; it waits to be rated again
-	ttsErr  error // why the last speech failed
+	// sessions ended but not saved, tried again on every Leave so their
+	// coins and streak day aren't lost (#873)
+	unsavedSessions []model.Session
+	ttsErr          error // why the last speech failed
 }
 
 // New creates a new drill model.
@@ -424,19 +428,28 @@ func (m Model) Refresh() Model {
 
 // Leave saves the answers given so far, when the learner leaves before
 // the deck is done: their coins, streak, bounties and misses count. They
-// are saved once; the next answers start a new session.
+// are saved once; the next answers start a new session. A session that
+// fails to save is kept and tried again on the next Leave, through any
+// decks in between, until it saves or the game quits.
 func (m Model) Leave() Model {
-	if len(m.session.Items) == 0 {
-		return m
+	if len(m.session.Items) > 0 {
+		m.session.EndedAt = time.Now()
+		m.session.CardsTotal, m.session.CardsCorrect = len(m.session.Items), 0
+		for _, it := range m.session.Items {
+			if it.Correct {
+				m.session.CardsCorrect++
+			}
+		}
+		m.unsavedSessions = append(slices.Clip(m.unsavedSessions), m.session)
+		m.session = model.Session{StartedAt: time.Now(), Type: m.session.Type}
 	}
-	m.session.EndedAt = time.Now()
-	m.session.CardsTotal, m.session.CardsCorrect = len(m.session.Items), 0
-	for _, it := range m.session.Items {
-		if it.Correct {
-			m.session.CardsCorrect++
+	var left []model.Session
+	for _, s := range m.unsavedSessions {
+		if err := m.store.WriteSession(s); err != nil {
+			m.noteSaveErr(err)
+			left = append(left, s)
 		}
 	}
-	m.noteSaveErr(m.store.WriteSession(m.session))
-	m.session = model.Session{StartedAt: time.Now(), Type: m.session.Type}
+	m.unsavedSessions = left
 	return m
 }
