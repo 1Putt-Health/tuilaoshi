@@ -9,13 +9,10 @@ struct SessionView: View {
     @FocusState private var typing: Bool
     @State private var shadowing: Card?
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(Engine.self) private var engine
-    /// Where the pilgrim stands: the region painted behind the cards.
-    @State private var region: String?
 
     var body: some View {
         ZStack {
-            PaintedBackdrop(region: region)
+            PilgrimBackdrop()
             if session.loading {
                 ProgressView("Finding due cards…")
             } else if let error = session.error {
@@ -58,21 +55,10 @@ struct SessionView: View {
             }
         }
         .foregroundStyle(Theme.ink)
-        .preferredColorScheme(.light) // the mist and the paintings are light
         .navigationTitle(session.mode.title)
-        .navigationBarTitleDisplayMode(.inline)
-        // Shown but all but clear: iOS keeps to the light scheme, and so to
-        // dark words, only on a bar that shows, and a paler one's edge cuts
-        // a dark painting. The backdrop's own mist lies behind the title.
-        .toolbarBackground(Theme.mist.opacity(0.01), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.light, for: .navigationBar)
+        .paintedBar()
         .sensoryFeedback(.selection, trigger: session.index)
         .task { await session.load() }
-        .task {
-            let here = try? await engine.road().region.id // none: the mist alone
-            withAnimation(.easeOut(duration: 0.4)) { region = here }
-        }
         .sheet(item: $shadowing) { card in
             ShadowView(line: card.sentence ?? card.chinese, pinyin: card.sentence == nil ? card.pinyin : "")
         }

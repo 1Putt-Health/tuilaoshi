@@ -115,15 +115,13 @@ struct ChapterSheet: View {
                 }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 6) {
-                        if let error { Text(error).font(.footnote).foregroundStyle(Theme.cinnabar) }
-                        Button { Task { await finish() } } label: {
-                            Text(fight ? "On to the battle" : "I've read it").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent).tint(fight ? Theme.cinnabar : Theme.jade)
-                        .accessibilityIdentifier("chapter.done")
+                        if let error { Text(error).font(.footnote).foregroundStyle(Theme.deepCinnabar) }
+                        Button(fight ? "On to the battle" : "I've read it") { Task { await finish() } }
+                            .buttonStyle(WideButton())
+                            .accessibilityIdentifier("chapter.done")
                     }
-                    .padding()
-                    .background(.bar)
+                    .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
+                    .background(Theme.mist)
                 }
         }
     }

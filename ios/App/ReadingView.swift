@@ -6,6 +6,14 @@ struct ReadingItem: Decodable, Identifiable, Hashable {
     let id: String
     let title: String
     let tag: String
+
+    /// "在餐厅 At the Restaurant" as its Chinese and its English; a title
+    /// in one language is all heading.
+    var titleParts: (heading: String, english: String?) {
+        guard let at = title.firstIndex(where: { $0.isASCII && $0.isLetter }), at > title.startIndex,
+              title[title.index(before: at)] == " " else { return (title, nil) }
+        return (title[..<at].trimmingCharacters(in: .whitespaces), String(title[at...]))
+    }
 }
 
 /// An opened reading: lines split into words, each word glossed.
@@ -62,12 +70,34 @@ struct ReadingListView: View {
     @State private var error: String?
 
     var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                PilgrimBackdrop(share: 0.4)
+                list
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.top, geo.size.height * 0.2, for: .scrollContent)
+                    .fadesBelowBar()
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .overlay {
+            if let error { ContentUnavailableView("Nothing to read", systemImage: "book", description: Text(error)) }
+        }
+        .navigationTitle("读 Read")
+        .paintedBar()
+        .navigationDestination(for: ReadingItem.self) { ReaderView(item: $0) }
+        .task {
+            do { items = try await engine.readings() } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private var list: some View {
         List {
             ForEach(items) { item in
                 NavigationLink(value: item) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).font(.headline)
-                        Text(item.tag).font(.caption).foregroundStyle(.secondary)
+                        Text(item.tag).font(.caption).foregroundStyle(Theme.soft)
                     }
                 }
             }
@@ -75,19 +105,11 @@ struct ReadingListView: View {
                 NavigationLink { StorytellerView() } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("说书人 The Storyteller").font(.headline)
-                        Text("Journey to the West retold in words you know, a chapter a day").font(.caption).foregroundStyle(.secondary)
+                        Text("Journey to the West retold in words you know, a chapter a day").font(.caption).foregroundStyle(Theme.soft)
                     }
                 }
                 .accessibilityIdentifier("read.storyteller")
             }
-        }
-        .overlay {
-            if let error { ContentUnavailableView("Nothing to read", systemImage: "book", description: Text(error)) }
-        }
-        .navigationTitle("读 Read")
-        .navigationDestination(for: ReadingItem.self) { ReaderView(item: $0) }
-        .task {
-            do { items = try await engine.readings() } catch { self.error = error.localizedDescription }
         }
     }
 }
@@ -101,6 +123,8 @@ struct ReaderView: View {
     @State private var reading: Reading?
     @State private var selected: (line: Int, token: Reading.Token)?
     @ScaledMetric(relativeTo: .title2) private var wordSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var speakerWidth: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showEnglish = false
     @State private var showPinyin = false
     @State private var clips = ClipPlayer()
@@ -109,38 +133,22 @@ struct ReaderView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if let intro { Text(intro).font(.callout).foregroundStyle(.secondary) }
-                    if let reading {
-                        ForEach(reading.lines.indices, id: \.self) { i in line(i, reading.lines[i]) }
-                    } else if let error {
-                        Text(error).foregroundStyle(Theme.cinnabar)
-                    } else {
-                        ProgressView()
-                    }
-                }
-                .padding()
-            }
-            if let selected, let reading { gloss(selected.token, in: reading.lines[selected.line]) }
-            if item.id.hasPrefix("story:"), reading != nil, selected == nil {
-                // The storyteller's questions, after reading, by the Mac's rules.
-                NavigationLink { HearingView(item: item, listenFirst: false) } label: {
-                    Label("Questions on this chapter", systemImage: "questionmark.bubble")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent).tint(Theme.jade)
-                .padding()
-                .accessibilityIdentifier("story.questions")
+        // Measured around the gloss too, so the text holds still as it opens.
+        GeometryReader { geo in
+            ZStack {
+                PilgrimBackdrop(share: 0.4)
+                page(gap: typeSize.isAccessibilitySize ? 16 : geo.size.height * 0.2)
             }
         }
+        .foregroundStyle(Theme.ink)
         .navigationTitle(item.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .paintedBar()
         .toolbar {
+            // The title is the page's heading; the bar has no room for it.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Toggle("Pinyin", isOn: $showPinyin).toggleStyle(.button)
-                Toggle("English", isOn: $showEnglish).toggleStyle(.button)
+                Toggle("Pinyin", isOn: $showPinyin).toggleStyle(.button).tint(Theme.deepJade)
+                Toggle("English", isOn: $showEnglish).toggleStyle(.button).tint(Theme.deepJade)
             }
         }
         .task {
@@ -148,24 +156,92 @@ struct ReaderView: View {
         }
     }
 
-    private func line(_ i: Int, _ line: Reading.Line) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let speaker = line.speaker, !speaker.isEmpty {
-                Text(speaker).font(.caption.bold()).foregroundStyle(Theme.slate)
+    /// The text on its mist, `gap` below the bar, and under it the gloss.
+    private func page(gap: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    heading
+                    if let intro { Text(intro).font(.callout).foregroundStyle(Theme.soft) }
+                    if let reading {
+                        ForEach(reading.lines.indices, id: \.self) { i in line(i, reading.lines[i]) }
+                    } else if let error {
+                        Text(error).foregroundStyle(Theme.deepCinnabar)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    VStack(spacing: 0) {
+                        Theme.fade.frame(height: 48)
+                        Theme.mist
+                    }
+                    .padding(.top, -48)
+                }
+                .padding(.top, gap)
             }
+            .fadesBelowBar()
+            if let selected, let reading { gloss(selected.token, in: reading.lines[selected.line]) }
+            if item.id.hasPrefix("story:"), reading != nil, selected == nil {
+                // The storyteller's questions, after reading, by the Mac's rules.
+                NavigationLink { HearingView(item: item, listenFirst: false) } label: {
+                    Label("Questions on this chapter", systemImage: "questionmark.bubble")
+                }
+                .buttonStyle(WideButton())
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
+                .background(Theme.mist)
+                .accessibilityIdentifier("story.questions")
+            }
+        }
+    }
+
+    private var heading: some View {
+        let title = item.titleParts
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(title.heading).font(Theme.heading(36))
+            if let english = title.english { Text(english).font(.subheadline) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// A line beside its speaker, or under them at accessibility text sizes.
+    @ViewBuilder
+    private func line(_ i: Int, _ line: Reading.Line) -> some View {
+        if let speaker = line.speaker, !speaker.isEmpty {
+            let name = Text(speaker).font(.subheadline).foregroundStyle(Theme.soft)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) { name; words(i, line) }
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    name.frame(width: speakerWidth, alignment: .leading)
+                        .padding(.top, wordSize * (showPinyin ? 0.9 : 0.25)) // level with the words
+                    words(i, line)
+                }
+            }
+        } else {
+            words(i, line)
+        }
+    }
+
+    private func words(_ i: Int, _ line: Reading.Line) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             let pieces = Punctuation.split(line.tokens)
             FlowLayout(spacing: 0, lineSpacing: 6) {
                 ForEach(Array(pieces.enumerated()), id: \.offset) { n, tok in
+                    let chosen = isChosen(i, tok)
                     VStack(spacing: 0) {
                         if showPinyin {
                             // Pinyin over each word in its tones' colours; a blank over punctuation keeps the row even.
-                            if tok.word, let p = tok.pinyin { Pinyin.coloured(p).font(.caption) } else { Text(" ").font(.caption) }
+                            if tok.word, let p = tok.pinyin { (chosen ? Text(p) : Pinyin.coloured(p, onMist: true)).font(.caption) } else { Text(" ").font(.caption) }
                         }
                         Text(tok.text).font(.system(size: wordSize))
                     }
                     .padding(.horizontal, showPinyin && tok.word ? 3 : 0) // or one word's pinyin runs into the next
-                    .background(highlight(i, tok), in: .rect(cornerRadius: 4))
-                    .foregroundStyle(marked.contains(tok.text) ? Theme.cinnabar : .primary)
+                    .background(chosen ? Theme.deepJade : .clear, in: .rect(cornerRadius: 5))
+                    .foregroundStyle(chosen ? .white : marked.contains(tok.text) ? Theme.deepCinnabar : Theme.ink)
                     .onTapGesture { if tok.word { selected = (i, tok); status = "" } }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(tok.word ? .isButton : [])
@@ -173,45 +249,50 @@ struct ReaderView: View {
                     .layoutValue(key: StaysWithPrevious.self, value: n > 0 && Punctuation.joins(pieces[n - 1].text, tok.text))
                 }
             }
-            if showEnglish, let en = line.english { Text(en).font(.callout).foregroundStyle(.secondary) }
+            if showEnglish, let en = line.english { Text(en).font(.callout).foregroundStyle(Theme.soft) }
         }
     }
 
-    private func highlight(_ line: Int, _ tok: Reading.Token) -> Color {
-        if let s = selected, s.line == line, s.token == tok { return Theme.ochre.opacity(0.35) }
-        return .clear
+    private func isChosen(_ line: Int, _ tok: Reading.Token) -> Bool {
+        selected.map { $0.line == line && $0.token == tok } ?? false
     }
 
+    /// The word's meaning, in pale ink on a dark panel over the page's foot.
     private func gloss(_ tok: Reading.Token, in line: Reading.Line) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(tok.text).font(.system(size: 34))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(tok.text).font(Theme.heading(36))
                 if let p = tok.pinyin { Pinyin.coloured(p).font(.title3.italic()) }
                 Spacer()
                 Button { hear(line) } label: { Image(systemName: "speaker.wave.2") }
                     .accessibilityLabel("Read the line aloud")
-                NavigationLink(value: LookupQuery(text: tok.text)) { Text("More").fixedSize() }
+                NavigationLink(value: LookupQuery(text: tok.text)) { Text("More").fontWeight(.semibold).fixedSize() }
                     .accessibilityIdentifier("gloss.more")
             }
             Text(tok.english ?? "Not in your decks or this text's word list yet.")
-                .foregroundStyle(tok.english == nil ? .secondary : .primary)
+                .foregroundStyle(Theme.mist.opacity(tok.english == nil ? 0.75 : 1))
             ViewThatFits(in: .horizontal) {
-                HStack { glossButtons(tok, line) }.fixedSize()
-                VStack(alignment: .leading) { glossButtons(tok, line) }
+                HStack(spacing: 10) { glossButtons(tok, line) }
+                VStack(spacing: 8) { glossButtons(tok, line) }
             }
-            .buttonStyle(.bordered)
-            if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
+            if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(Theme.mist.opacity(0.85)) }
         }
-        .padding()
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary)
+        .foregroundStyle(Theme.mist)
+        .tint(Theme.mist)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24).fill(Theme.ink).ignoresSafeArea(edges: .bottom)
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1) // larger, it covers the text it glosses
     }
 
     @ViewBuilder private func glossButtons(_ tok: Reading.Token, _ line: Reading.Line) -> some View {
         Button("I didn't know it") { Task { await mark(tok) } }
+            .buttonStyle(InkButton(first: true))
             .disabled(tok.inDeck != true || marked.contains(tok.text))
         Button("Sentence card") { Task { await keep(tok, line) } }
+            .buttonStyle(InkButton())
             .disabled(tok.english == nil)
     }
 

@@ -31,6 +31,50 @@ struct PaintedBackdrop: View {
     }
 }
 
+/// The backdrop of where the pilgrim stands: mist until the engine says,
+/// or when it can't.
+struct PilgrimBackdrop: View {
+    var share: CGFloat = 0.5
+    @Environment(Engine.self) private var engine
+    @State private var region: String?
+
+    var body: some View {
+        PaintedBackdrop(region: region, share: share)
+            .task {
+                let here = try? await engine.road().region.id
+                withAnimation(.easeOut(duration: 0.4)) { region = here }
+            }
+    }
+}
+
+extension View {
+    /// The navigation bar over a painting: all but clear, with dark words.
+    /// Shown, not hidden, because iOS keeps to the light scheme only on a
+    /// bar that shows; a paler one's edge cuts a dark painting. The
+    /// backdrop's own mist lies behind the title.
+    func paintedBar() -> some View {
+        preferredColorScheme(.light) // the mist and the paintings are light
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.mist.opacity(0.01), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.light, for: .navigationBar)
+    }
+
+    /// What scrolls fades out below the clear bar, and never runs under its title.
+    func fadesBelowBar() -> some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 1) // or a scroll view reaches under the bar
+            self
+        }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 20)
+                Color.black.ignoresSafeArea(edges: .bottom)
+            }
+        }
+    }
+}
+
 /// The one thing to do next: a wide cinnabar button.
 struct WideButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -55,6 +99,23 @@ struct TileButton: ButtonStyle {
             .foregroundStyle(usual ? .white : Theme.ink)
             .background(usual ? Theme.deepJade : Theme.tile, in: .rect(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(.rect(cornerRadius: 14))
+    }
+}
+
+/// A choice on a dark panel; the first is pale, the others dim.
+struct InkButton: ButtonStyle {
+    var first = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold)).lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(first ? Theme.ink : Theme.mist)
+            .background(Theme.mist.opacity(first ? 0.92 : 0.18), in: .rect(cornerRadius: 14))
+            .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.7 : 1)
             .contentShape(.rect(cornerRadius: 14))
     }
 }
