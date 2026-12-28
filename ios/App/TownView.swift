@@ -5,6 +5,7 @@ import SwiftUI
 /// wait for their tribulation.
 struct TownListView: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var towns: [TownEntry] = []
     @State private var error: String?
 
@@ -49,7 +50,7 @@ struct TownListView: View {
 
     private func row(_ t: TownEntry) -> some View {
         HStack(spacing: 14) {
-            if t.reached { TownThumbnail(id: t.id) }
+            if t.reached, !typeSize.isAccessibilitySize { TownThumbnail(id: t.id) } // the largest names need the room
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.name).font(Theme.heading(20))
                 Text(t.english).font(.subheadline).foregroundStyle(Theme.soft)
@@ -171,6 +172,10 @@ struct TownView: View {
                 .padding(.top, gap)
             }
             .fadesBelowBar()
+            .overlay(alignment: .bottom) {
+                // Rows melt away above the tiles instead of being cut.
+                if !large { Theme.fade.frame(height: 28).allowsHitTesting(false).accessibilityHidden(true) }
+            }
             if !large {
                 VStack(alignment: .leading, spacing: 8) {
                     outcome

@@ -25,8 +25,9 @@ final class TownUITests: XCTestCase {
 
         app.buttons["quest.changan-baker"].tap()
         let right = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "三十个铜钱")).firstMatch
-        XCTAssertTrue(right.waitForExistence(timeout: 10), "the notice's choices should show")
+        XCTAssertTrue(app.navigationBars["招人"].waitForExistence(timeout: 10), "the notice should open")
         reveal(app, right)
+        XCTAssertTrue(right.isHittable, "the notice's choices should show")
         right.tap()
         let result = app.staticTexts["quest.result"]
         reveal(app, result)
