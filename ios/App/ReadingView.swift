@@ -201,7 +201,10 @@ struct ReaderView: View {
         let title = item.titleParts
         return VStack(alignment: .leading, spacing: 2) {
             Text(title.heading).font(Theme.heading(36))
-            if let english = title.english { Text(english).font(.subheadline) }
+            if let english = title.english {
+                Text(english).font(.subheadline)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1) // Songti grows less, and leads
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

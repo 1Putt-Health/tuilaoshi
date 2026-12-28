@@ -113,9 +113,10 @@ struct InkButton: ButtonStyle {
             .font(.callout.weight(.semibold)).lineLimit(1)
             .padding(.horizontal, 12).padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(first ? Theme.ink : Theme.mist)
-            .background(Theme.mist.opacity(first ? 0.92 : 0.18), in: .rect(cornerRadius: 14))
-            .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.7 : 1)
+            // One that can't be pressed keeps pale words, or they drown in the grey.
+            .foregroundStyle(first && enabled ? Theme.ink : Theme.mist)
+            .background(Theme.mist.opacity(first && enabled ? 0.92 : 0.18), in: .rect(cornerRadius: 14))
+            .opacity(!enabled ? 0.55 : configuration.isPressed ? 0.7 : 1)
             .contentShape(.rect(cornerRadius: 14))
     }
 }

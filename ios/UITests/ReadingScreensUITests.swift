@@ -5,8 +5,6 @@ import XCTest
 /// under a red sky. Each keeps its screenshot.
 @MainActor
 final class ReadingScreensUITests: XCTestCase {
-    override func tearDown() async throws { XCUIDevice.shared.appearance = .light }
-
     func testADialogueIsRead() throws {
         let app = list()
         save(app, "read-list")
@@ -33,8 +31,10 @@ final class ReadingScreensUITests: XCTestCase {
         save(app, "read-pinyin-english")
     }
 
+    /// Dark only when the simulator is: XCUIDevice's appearance didn't take on
+    /// GitHub's. First run `xcrun simctl ui <id> appearance dark`.
     func testDarkModeStaysReadable() throws {
-        let app = list(dark: true)
+        let app = list()
         save(app, "read-dark-list")
         open("在餐厅", in: app)
         let word = app.buttons.matching(identifier: "word").element(boundBy: 2)
@@ -60,6 +60,18 @@ final class ReadingScreensUITests: XCTestCase {
         save(app, "read-largest-gloss")
     }
 
+    /// A journey episode names its speakers apart from their lines.
+    func testSpeakersStandBesideTheirLines() throws {
+        let app = list(["-reach-stage", "50"])
+        open("journey episode", in: app)
+        XCTAssertTrue(app.buttons.matching(identifier: "word").firstMatch.waitForExistence(timeout: 10))
+        save(app, "read-episode")
+        let pinyin = app.switches["Pinyin"].exists ? app.switches["Pinyin"] : app.buttons["Pinyin"]
+        pinyin.tap()
+        (app.switches["English"].exists ? app.switches["English"] : app.buttons["English"]).tap()
+        save(app, "read-episode-pinyin-english")
+    }
+
     func testUnderTheFlamingMountain() throws {
         let app = list(["-reach-stage", "50"])
         save(app, "read-red-list")
@@ -69,13 +81,12 @@ final class ReadingScreensUITests: XCTestCase {
     }
 
     /// The readings on a fresh install, silent.
-    private func list(_ arguments: [String] = [], dark: Bool = false) -> XCUIApplication {
+    private func list(_ arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-fresh-progress", "-quiet"] + arguments
         app.launch()
         XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 60))
-        if dark { XCUIDevice.shared.appearance = .dark }
         let door = app.buttons["door.read"]
         for _ in 0..<12 where !door.isHittable { app.swipeUp() }
         door.tap()
