@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,8 +58,11 @@ type Model struct {
 	session model.Session
 	saveErr error // first failed save this visit, shown until the queue reloads
 	unsaved error // the card's rating couldn't be saved; it waits to be rated again
-	loadErr error // why the review queue could not be read
-	ttsErr  error // why the last speech failed
+	// sessions ended but not saved, tried again on every Leave so their
+	// coins and streak day aren't lost (#873)
+	unsavedSessions []model.Session
+	loadErr         error // why the review queue could not be read
+	ttsErr          error // why the last speech failed
 
 	width  int
 	height int
@@ -442,20 +446,29 @@ func frequencyNext(due []model.Card) []model.Card {
 }
 
 // Leave saves the answers given so far, when the learner leaves before
-// the queue is done: their coins, streak, bounties and misses count. The
-// next answers start a new session.
+// the queue is done: their coins, streak, bounties and misses count. They
+// are saved once; the next answers start a new session. A session that
+// fails to save is kept and tried again on the next Leave, through any
+// queues in between, until it saves or the game quits.
 func (m Model) Leave() Model {
-	if len(m.session.Items) == 0 {
-		return m
+	if len(m.session.Items) > 0 {
+		m.session.EndedAt = time.Now()
+		m.session.CardsTotal, m.session.CardsCorrect = len(m.session.Items), 0
+		for _, it := range m.session.Items {
+			if it.Correct {
+				m.session.CardsCorrect++
+			}
+		}
+		m.unsavedSessions = append(slices.Clip(m.unsavedSessions), m.session)
+		m.session = model.Session{StartedAt: time.Now(), Type: "review"}
 	}
-	m.session.EndedAt = time.Now()
-	m.session.CardsTotal, m.session.CardsCorrect = len(m.session.Items), 0
-	for _, it := range m.session.Items {
-		if it.Correct {
-			m.session.CardsCorrect++
+	var left []model.Session
+	for _, s := range m.unsavedSessions {
+		if err := m.store.WriteSession(s); err != nil {
+			m.noteSaveErr(err)
+			left = append(left, s)
 		}
 	}
-	m.noteSaveErr(m.store.WriteSession(m.session))
-	m.session = model.Session{StartedAt: time.Now(), Type: "review"}
+	m.unsavedSessions = left
 	return m
 }
