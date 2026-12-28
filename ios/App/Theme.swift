@@ -19,6 +19,8 @@ enum Theme {
     static let deepJade = Color(red: 0.12, green: 0.40, blue: 0.33)
     /// Cinnabar dark enough for small words on the mist.
     static let deepCinnabar = Color(red: 0.68, green: 0.19, blue: 0.12)
+    /// Ochre dark enough for small words on the mist.
+    static let deepOchre = Color(red: 0.50, green: 0.32, blue: 0.04)
     static let tile = Color(red: 0.85, green: 0.90, blue: 0.90)
     /// A painting's lower edge melting into the mist.
     static var fade: LinearGradient {

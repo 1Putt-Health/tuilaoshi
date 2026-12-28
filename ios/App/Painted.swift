@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A region's painting across the top of a screen, melting into the mist
+/// A painting across the top of a screen, melting into the mist
 /// that covers the rest: the full-screen paintings' look, for screens that
 /// aren't a battle (BattlePainting). It holds still behind the keyboard.
 struct PaintedBackdrop: View {
-    /// The region painted, by its id; bare mist until it is known.
-    let region: String?
+    /// The painting's name in the assets; bare mist until it is known.
+    let painting: String?
     /// How much of the screen the painting takes, from the top.
     var share: CGFloat = 0.5
 
@@ -13,8 +13,8 @@ struct PaintedBackdrop: View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
                 Theme.mist
-                if let region, let painting = UIImage(named: "vista-\(region)") {
-                    Image(uiImage: painting).resizable().scaledToFill()
+                if let painting, let image = UIImage(named: painting) {
+                    Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height * share)
                         .clipped()
                         // Pale at the top, for the bar's title over dark skies.
@@ -39,7 +39,7 @@ struct PilgrimBackdrop: View {
     @State private var region: String?
 
     var body: some View {
-        PaintedBackdrop(region: region, share: share)
+        PaintedBackdrop(painting: region.map { "vista-\($0)" }, share: share)
             .task {
                 let here = try? await engine.road().region.id
                 withAnimation(.easeOut(duration: 0.4)) { region = here }

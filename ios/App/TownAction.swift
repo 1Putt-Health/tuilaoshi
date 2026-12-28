@@ -28,7 +28,7 @@ struct TownTrouble: View {
 
     var body: some View {
         if let error = action.error {
-            Text(error).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("town.trouble")
+            Text(error).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("town.trouble")
         }
     }
 }

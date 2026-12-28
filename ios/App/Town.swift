@@ -230,6 +230,7 @@ struct ChineseText: View {
     @AppStorage(PinyinSetting.key) private var showPinyin = true
     @State private var tokens: [Reading.Token]?
     @State private var picked: Reading.Token?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -237,7 +238,7 @@ struct ChineseText: View {
                 FlowLayout(spacing: size * 0.3, lineSpacing: 4) {
                     ForEach(Array(tokens.enumerated()), id: \.offset) { _, tok in
                         VStack(spacing: 0) {
-                            Pinyin.coloured(tok.pinyin ?? " ").font(.system(size: size * 0.55))
+                            Pinyin.coloured(tok.pinyin ?? " ", onMist: scheme == .light).font(.system(size: size * 0.55))
                                 .lineLimit(1).fixedSize()
                             Text(tok.text).font(.system(size: size))
                                 .background(picked == tok ? Theme.ochre.opacity(0.3) : .clear, in: .rect(cornerRadius: 3))
