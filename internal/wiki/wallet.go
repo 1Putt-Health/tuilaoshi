@@ -62,10 +62,7 @@ func (s *Store) payForSession(sess model.Session) error {
 	if err != nil {
 		return err
 	}
-	now := sess.EndedAt // the session's own day, not whenever it is saved
-	if now.IsZero() {
-		now = time.Now()
-	}
+	now := sessionTime(sess)
 	today := now.Format(dateFmt)
 	if study.PaidDay != today {
 		// The day's first session: shields cover any days missed since the last.
@@ -102,6 +99,16 @@ func payCards(paid []string, sess model.Session) ([]string, int) {
 	return paid, n
 }
 
+// sessionTime is when a session counts: when it ended, the day its pay
+// goes to, not whenever it is saved or asked about (#328); now for one not
+// yet ended.
+func sessionTime(sess model.Session) time.Time {
+	if sess.EndedAt.IsZero() {
+		return time.Now()
+	}
+	return sess.EndedAt
+}
+
 // FreshAnswers is how many of sess's right answers saving it would pay
 // for: cards not yet paid for today. A daily bonus paid in the same save
 // isn't one, so a battle can tell a fresh win from a bonus (#694).
@@ -111,7 +118,7 @@ func (s *Store) FreshAnswers(sess model.Session) (int, error) {
 		return 0, err
 	}
 	var paid []string
-	if study.PaidDay == time.Now().Format(dateFmt) {
+	if study.PaidDay == sessionTime(sess).Format(dateFmt) {
 		paid = slices.Clone(study.PaidCards)
 	}
 	_, n := payCards(paid, sess)
