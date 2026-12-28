@@ -8,7 +8,9 @@ mean. Paths point to where each word is defined.
 
 - **HSK**: China's proficiency levels. Pages are tagged `HSK1`–`HSK6` or `advanced`
   (`model.Page.Level`); the level orders new words, and an unlevelled page counts as 7
-  (internal/wiki/gentle.go). HSK 3.0 is the target vocabulary for the ontology work (F3).
+  (internal/wiki/gentle.go). HSK 3.0 (levels 1-6 and a
+  7-9 band) is in internal/hsk: a word's level, and `hsk.Check` / `cmd/hsklevel` for the
+  words of a text above a level.
 - **Wiki page**: a markdown page of type grammar, vocabulary, character, reading, session or
   reference (internal/model/page.go). Pages are content only; review state never goes in their
   frontmatter.
