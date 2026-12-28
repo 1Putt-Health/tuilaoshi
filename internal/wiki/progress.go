@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS schedules (
 CREATE TABLE IF NOT EXISTS reviews (
 	id            INTEGER PRIMARY KEY,
 	card_id       TEXT NOT NULL,
-	at            TEXT NOT NULL, -- RFC 3339
+	at            TEXT NOT NULL, -- RFC 3339, in UTC (utcreviews.go)
 	rating        INTEGER NOT NULL, -- model.DrillDifficulty
 	interval_was  INTEGER NOT NULL,
 	interval_now  INTEGER NOT NULL
@@ -96,6 +96,12 @@ func (s *Store) progress() (*sql.DB, error) {
 		}
 		if err == nil && !fresh {
 			err = s.backupDaily(db, time.Now())
+		}
+		if err == nil {
+			// After the day's backup, which keeps the stamps as they were. A
+			// failed rewrite doesn't stop the game: the queries compare by the
+			// clock, and the next open tries again.
+			_ = utcReviews(db) //nolint:errcheck // see above
 		}
 		if err != nil {
 			s.dbErr = fmt.Errorf("open %s: %w", progressFile, err)

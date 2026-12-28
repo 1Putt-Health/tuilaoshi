@@ -397,7 +397,10 @@ func importReviews(tx *sql.Tx, path string) error {
 	}
 	// A review already here is matched by all its fields, and as many times
 	// as the file has it: two of one card in the same second are both kept,
-	// and importing the same file again adds neither.
+	// and importing the same file again adds neither. Copies are counted as
+	// the file wrote them and matched in UTC: a device on a build from
+	// before #102 can hold one review twice, in its offset and in UTC, and
+	// that is one review.
 	copies := map[[5]string]int{}
 	for i, r := range records {
 		if i == 0 || len(r) != 5 {
@@ -405,6 +408,7 @@ func importReviews(tx *sql.Tx, path string) error {
 		}
 		key := [5]string(r)
 		copies[key]++
+		r[1] = utcStamp(r[1]) // an export from before #102 carries the device's offset
 		var seen int
 		if err := tx.QueryRow(`SELECT count(*) FROM reviews WHERE card_id = ? AND at = ? AND rating = ? AND interval_was = ? AND interval_now = ?`,
 			r[0], r[1], r[2], r[3], r[4]).Scan(&seen); err != nil {
