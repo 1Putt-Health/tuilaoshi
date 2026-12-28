@@ -403,6 +403,7 @@ func importReviews(tx *sql.Tx, path string) error {
 		if i == 0 || len(r) != 5 {
 			continue // the header
 		}
+		r[1] = utcStamp(r[1]) // an export from before #102 carries the device's offset
 		key := [5]string(r)
 		copies[key]++
 		var seen int
