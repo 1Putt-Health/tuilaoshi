@@ -54,12 +54,15 @@ struct TownListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.name).font(Theme.heading(20))
                 Text(t.english).font(.subheadline).foregroundStyle(Theme.soft)
+                if typeSize.isAccessibilitySize, !t.reached { lock(t) } // no room beside the name
             }
             Spacer()
-            if !t.reached {
-                Label("第\(t.stage)难", systemImage: "lock").font(.caption).labelStyle(.titleAndIcon)
-            }
+            if !typeSize.isAccessibilitySize, !t.reached { lock(t) }
         }
+    }
+
+    private func lock(_ t: TownEntry) -> some View {
+        Label("第\(t.stage)难", systemImage: "lock").font(.caption).labelStyle(.titleAndIcon)
     }
 }
 
@@ -97,6 +100,7 @@ struct TownView: View {
     @State private var action = TownAction()
     @State private var error: String?
     @State private var scene: TownScene?
+    @State private var inSight = true // the painting rests under the town's own screens
 
     var body: some View {
         GeometryReader { geo in
@@ -121,7 +125,9 @@ struct TownView: View {
                 Toggle("Pinyin", isOn: $showPinyin).toggleStyle(.button).tint(Theme.deepJade)
             }
         }
+        .onDisappear { inSight = false }
         .onAppear {
+            inSight = true
             if scene == nil { scene = TownScene(town: id, size: CGSize(width: 390, height: 760)) }
             Task { await load() }
         }
@@ -134,7 +140,7 @@ struct TownView: View {
             ZStack(alignment: .top) {
                 Theme.mist
                 if let scene {
-                    SpriteView(scene: scene, options: [.allowsTransparency])
+                    SpriteView(scene: scene, isPaused: !inSight, options: [.allowsTransparency])
                         .frame(height: geo.size.height * 0.88)
                         .overlay(alignment: .top) {
                             LinearGradient(colors: [Theme.mist.opacity(0.7), Theme.mist.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 130)
