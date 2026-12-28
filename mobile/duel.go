@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/therealsiege/tuilaoshi/internal/bonds"
@@ -88,7 +89,12 @@ func (c *Core) duelMove(cl *claude.Client, attempt string, hint bool) error {
 		d.Note = plainly(err)
 		return nil
 	}
-	return d.Apply(c.store, turn, attempt, hint, time.Now())
+	// The move is played even when its save fails: show it, with the
+	// failure, and EndDuel tries the save again (#255).
+	if err := d.Apply(c.store, turn, attempt, hint, time.Now()); err != nil {
+		d.Note = strings.TrimSpace(d.Note + " This couldn't be saved yet (" + err.Error() + "); it's tried again when you leave the duel.")
+	}
+	return nil
 }
 
 var (
