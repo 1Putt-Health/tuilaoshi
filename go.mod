@@ -2,6 +2,9 @@ module github.com/therealsiege/tuilaoshi
 
 go 1.27.1
 
+// npm packages ship Go files; ./... must not reach them.
+ignore node_modules
+
 require (
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/blacktop/go-termimg v0.1.26
