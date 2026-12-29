@@ -32,8 +32,8 @@ export default function Home() {
       <section className="hero">
         <Image className="hero-art" src={monkey} alt="The young Monkey King, grinning, in front of a huge pale sun" preload sizes="(max-width: 760px) 100vw, 60vw" />
         <div className="hero-text">
-          <h1>Learn Mandarin as the Monkey King</h1>
-          <p>Play the old story of Journey to the West in a painted 3D world. You hear a word, write it by hand, and use it to get through the scene.</p>
+          <h1>Learn Mandarin by living the great Chinese stories</h1>
+          <p>TuiLaoShi is a painted 3D game. You hear a word, write it by hand, and use it to get through the scene. In the first story, you are the Monkey King.</p>
           <p className="soon">Coming to iPhone and iPad</p>
         </div>
       </section>
@@ -51,8 +51,11 @@ export default function Home() {
         </ol>
       </section>
 
-      <section className="road" id="chapters" aria-labelledby="chapters-title">
-        <h2 id="chapters-title">Eight chapters, from the stone egg to the river of sand</h2>
+      <section className="road" id="stories" aria-labelledby="chapters-title">
+        <h2 id="chapters-title">The first story: Journey to the West</h2>
+        <p className="lead">
+          <span lang="zh-Hans">西游记</span> (Xīyóu Jì), in eight chapters, from the stone egg to the river of sand. More stories will follow.
+        </p>
         <ol className="chapters">
           {chapters.map((c) => (
             <li key={c.zh}>
@@ -76,7 +79,7 @@ export default function Home() {
           </div>
           <div>
             <h3>Full story</h3>
-            <p>The whole tale in simplified Chinese with pinyin and English, and the scribe’s newspaper to read after each chapter.</p>
+            <p>Every chapter in simplified Chinese with pinyin and English, and the scribe’s newspaper to read after each chapter.</p>
           </div>
           <div>
             <h3>Study at camp</h3>
