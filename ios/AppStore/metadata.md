@@ -99,3 +99,10 @@ it to 9+.
 ## Availability
 
 Not China mainland: a game there needs a licence number of its own.
+
+## Screenshots
+
+`screenshots/6.9` (iPhone, 1320x2868) and `screenshots/13` (iPad, 2064x2752),
+upload in the order of their numbers. The 3D game's are drawn by the same pages
+the app carries, at the device's size; the study screens' come from
+`.github/workflows/ios-screenshots.yml`.
