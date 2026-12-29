@@ -3,8 +3,8 @@ import XCTest
 /// The App Store screenshots, on a fresh install: camp, a study card with
 /// its answer, the reader with a gloss open, the road, and settings. Each is
 /// a kept attachment named for its file. Run it alone on the 6.9" iPhone
-/// (iPhone 17 Pro Max) with -resultBundlePath, then copy the PNGs from
-/// `xcrun xcresulttool export attachments` into ios/AppStore/screenshots/6.9.
+/// (iPhone 17 Pro Max) and the 13" iPad, or take the PNGs from the artifacts of
+/// .github/workflows/ios-screenshots.yml, for ios/AppStore/screenshots.
 @MainActor
 final class ScreenshotTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }

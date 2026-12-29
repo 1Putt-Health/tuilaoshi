@@ -1,0 +1,65 @@
+name: iOS store screenshots
+
+# The App Store's study screenshots, on the two sizes it asks for. The 3D game
+# isn't in the repository, so its pictures aren't taken here.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/ios-screenshots.yml", "ios/UITests/ScreenshotTests.swift"]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: "iPhone 17 Pro Max", size: "6.9" }
+          - { device: "iPad Pro 13-inch (M5)", size: "13" }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Tools (gomobile and gobind at go.mod's version, xcodegen)
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          brew install xcodegen
+
+      - name: The engine as an xcframework
+        run: make ios-core
+
+      - name: Screenshots on the ${{ matrix.device }}
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          cd ios && xcodegen generate
+          type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$DEVICE" '.devicetypes[] | select(.name == $n) | .identifier')
+          [ -n "$type" ] || { echo "no $DEVICE here:"; xcrun simctl list devicetypes; exit 1; }
+          udid=$(xcrun simctl create store "$type")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          # A tidy status bar: 9:41, full signal and battery.
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
+            -destination "id=$udid" -only-testing:TuiLaoShiUITests/ScreenshotTests \
+            -derivedDataPath DerivedData -resultBundlePath build/store.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+
+      - name: Take the pictures out
+        if: ${{ !cancelled() }}
+        run: cd ios && xcrun xcresulttool export attachments --path build/store.xcresult --output-path build/store
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: store-screenshots-${{ matrix.size }}
+          path: ios/build/store
+          if-no-files-found: ignore
+          retention-days: 14

@@ -55,9 +55,11 @@ Chinese,Mandarin,HSK,hanzi,pinyin,flashcards,spaced repetition,Monkey King,Xiyou
 
 ## URLs
 
-- Support URL: https://github.com/therealsiege/tuilaoshi/issues
-- Marketing URL (optional): https://github.com/therealsiege/tuilaoshi
-- Privacy policy URL: https://tuilaoshi.vercel.app/privacy (served by web/app/privacy once the server is deployed)
+- Support URL: https://tuilaoshi.app/support
+- Marketing URL (optional): https://tuilaoshi.app
+- Privacy policy URL: https://tuilaoshi.app/privacy
+
+All three have to answer before submitting (apps/site/README.md, "Going live").
 
 ## Categories
 
@@ -68,29 +70,31 @@ Chinese,Mandarin,HSK,hanzi,pinyin,flashcards,spaced repetition,Monkey King,Xiyou
 
 2026 Clint Johnson
 
-## Age rating: proposed 9+
+## Age rating: proposed 13+
 
-Answers for the age rating questionnaire, with the reason for each:
+Answers for the age rating questionnaire, with the reason for each. Two of
+them give 13+ on Apple's scale; the bold ones are the judgement calls.
 
 | Question | Answer | Why |
 |---|---|---|
-| Cartoon or fantasy violence | Infrequent, to be confirmed | Six of the eight 3D chapters (2, 4, 5, 6, 7, 8) have a staff fight in them, against crabs, guards, thieves and demons, who are knocked down or run away; the other scenes are story, words and exploring. At camp and on the road a fight is a study duel: you answer cards. No blood, gore or injury is shown. **If Apple or Clint counts this as frequent, the rating is 13+.** |
+| Cartoon or fantasy violence | **Frequent** | Six of the eight 3D chapters (2, 4, 5, 6, 7, 8) have a staff fight in them, against crabs, guards, thieves and demons, who are knocked down or run away. At camp and on the road a fight is a study duel: you answer cards. No blood, gore or injury is shown. |
 | Realistic violence | None | Nothing realistic; the fights are fantasy and drawn. |
 | Prolonged graphic or sadistic violence | None | |
 | Profanity or crude humour | None | |
 | Mature or suggestive themes | None | |
 | Horror or fear themes | Infrequent | The demons of the novel are seen in the 3D chapters: a bear, a tiger, a river demon with a red beard. Storybook, not horror. |
 | Sexual content or nudity | None | |
-| Alcohol, tobacco or drug use or references | Infrequent/Mild, or None | Some vocabulary and readings name drinks (啤酒 beer, 酒 wine) as words to learn, as any textbook does. Clint decides whether word lists count. **On Apple's scale even infrequent references give 13+**, so the readings need a look before answering None. |
+| Alcohol, tobacco or drug use or references | **Infrequent** | None in the 3D game. In the study part a few lines mention it: diners ask for beer that is sold out, a boatman is drunk, Pigsy was thrown out of heaven for getting drunk, and there is wine at a wedding and at the peach banquet. |
 | Medical or treatment information | None | A healthcare vocabulary pack teaches words only. |
 | Gambling, simulated gambling, contests | None | |
 | Unrestricted web access | No | The 3D game is made of web pages carried inside the app, which load nothing from the network; Settings links the privacy policy, which opens in Safari. |
 | User-generated content shared with others | No | Nothing a learner writes is shown to anyone else. |
 | Messaging or chat | No | Learners can't message each other. Talks are with Claude, below. |
 | In-app purchases, ads | No | |
-| AI-generated content | Yes | For invited accounts, Claude writes the gazette and stories, grades writing, and plays the tutor, townspeople and party in talks. Check the rating the questionnaire gives for this answer. |
+| AI-generated content | Yes | For invited accounts that turn it on, Claude writes the gazette and stories, grades writing, and plays the tutor, townspeople and party in talks. Check the rating the questionnaire gives for this answer. |
 
-Infrequent cartoon or fantasy violence gives 9+ on Apple's scale and frequent gives 13+, so the proposal is **9+** with the two answers in bold confirmed first.
+Answering "infrequent" to the fights and rewording those few lines would bring
+it to 9+.
 
 ## Availability
 

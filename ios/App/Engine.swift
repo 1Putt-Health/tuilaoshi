@@ -178,8 +178,8 @@ final class Engine {
         let server = Account.server
         guard !server.isEmpty, let token = Account.storedToken() else {
             sync = .off(server.isEmpty
-                ? "Sync comes with the game's server, which isn't set up yet. Progress is kept on this iPhone."
-                : "Sign in (Settings) to sync with your other devices. Progress is kept on this iPhone.")
+                ? "Sync comes with the game's server, which isn't set up yet. Progress is kept on this device."
+                : "Sign in (Settings) to sync with your other devices. Progress is kept on this device.")
             return
         }
         do {

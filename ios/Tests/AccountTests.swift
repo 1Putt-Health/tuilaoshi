@@ -81,11 +81,13 @@ final class AccountTests: XCTestCase {
         try account.adopt(session: #"{"token":"token-open","device":"iphone","expiresAt":"2027-11-29T00:00:00Z","claude":false}"#)
         XCTAssertTrue(account.signedIn)
         XCTAssertEqual(account.claudeInvited, false)
+        XCTAssertFalse(account.courseOffered, "the server would refuse the course")
         XCTAssertEqual(Keychain.read(), "token-open")
         XCTAssertEqual(Account().claudeInvited, false, "a relaunch should remember it")
 
         try account.adopt(session: #"{"token":"token-invited","claude":true}"#)
         XCTAssertEqual(account.claudeInvited, true)
+        XCTAssertTrue(account.courseOffered)
 
         account.signOut()
         XCTAssertNil(account.claudeInvited)
