@@ -79,7 +79,7 @@ func (c crashNoted) View() string {
 // notePanic writes a panic's message to stderr and panics again.
 func notePanic() {
 	if r := recover(); r != nil {
-		fmt.Fprintf(os.Stderr, "panic: %v\n\n", r) //nolint:errcheck // best effort
+		fmt.Fprintf(os.Stderr, "panic: %v\n\n", r)
 		panic(r)
 	}
 }

@@ -59,7 +59,7 @@ func (s *Store) MarkKnown(cards []model.Card, now time.Time) (int, error) {
 			continue
 		}
 		h := fnv.New32a()
-		_, _ = h.Write([]byte(c.ID)) //nolint:errcheck // hash writes don't fail
+		_, _ = h.Write([]byte(c.ID)) // hash writes don't fail
 		next := now.AddDate(0, 0, knownFrom+int(h.Sum32()%(knownUntil-knownFrom+1)))
 		if _, err := tx.Exec(`INSERT OR REPLACE INTO schedules (card_id, introduced, last_reviewed, review_interval, next_review) VALUES (?, ?, '', ?, ?)`,
 			c.ID, FormatDate(now), knownInterval, FormatDate(next)); err != nil {

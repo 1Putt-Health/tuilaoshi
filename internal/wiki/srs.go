@@ -92,7 +92,7 @@ func spread(interval int, id string, now time.Time) int {
 	}
 	width := interval / spreadFrom
 	h := fnv.New32a()
-	_, _ = h.Write([]byte(id + now.Format(dateFmt))) //nolint:errcheck // hash writes don't fail
+	_, _ = h.Write([]byte(id + now.Format(dateFmt))) // hash writes don't fail
 	return min(interval+int(h.Sum32()%uint32(2*width+1))-width, maxInterval)
 }
 

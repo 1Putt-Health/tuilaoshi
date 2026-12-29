@@ -35,7 +35,7 @@ const (
 // BountiesFor picks the day's bounties, the same all day.
 func BountiesFor(day string) []Bounty {
 	h := fnv.New32a()
-	h.Write([]byte(day)) //nolint:errcheck // hash writes never fail
+	h.Write([]byte(day)) // hash writes never fail
 	skip := int(h.Sum32() % uint32(len(bountyPool)))
 	var b []Bounty
 	for i := range bountyPool {

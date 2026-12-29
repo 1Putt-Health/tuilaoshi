@@ -4,7 +4,12 @@ linters:
   default: standard
   enable:
     - depguard
+    - nolintlint
   settings:
+    # A silenced finding names the linter and says why, and goes when it is no longer needed.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     errcheck:
       # `_ = store.WriteSession(...)` hid failed saves; handle or surface the error instead.
       check-blank: true

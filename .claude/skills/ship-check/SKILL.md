@@ -18,8 +18,20 @@ want less output, redirect to a file and check `$?`.
 | internal/ui goldens | + read the golden diff (`golden` skill) |
 
 `make check` is what CI runs: gofmt, `scripts/check-file-length.sh` (500-line
-limit, baseline in scripts/file-length-baseline.txt), `go vet`, `go build`,
-`go test ./...`. `make lint` is golangci-lint v2.14.0.
+limit, baseline in scripts/file-length-baseline.txt), `make contentcheck`,
+`go vet`, `go build`, `go test ./...`. `make lint` is golangci-lint v2.14.0.
+
+## What a merge waits for
+
+- `gate` (.github/workflows/ci.yml): every check the change needs ran and
+  passed. CI also runs the tests at 23:xx local time, builds the server the way
+  Vercel does on a real Postgres, and starts it.
+- `guard` (scripts/ci/guard.py): fails when a change removes tests, skips one,
+  silences a linter, raises a file's length allowance or edits the checks. Put
+  it back. If the change is right, ask Clint to add the label
+  `weaker-checks-ok`; never add it yourself.
+- After the merge, `Live` waits for Vercel and asks the server and the website
+  what a phone would (`scripts/check-live.sh`).
 
 ## The commit, chained on the checks
 

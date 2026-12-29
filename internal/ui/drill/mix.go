@@ -14,7 +14,7 @@ import (
 // asked, so a card doesn't change while it's on screen.
 func pick(id string, n int) int {
 	h := fnv.New32a()
-	h.Write([]byte(id)) //nolint:errcheck // hash writes never fail
+	h.Write([]byte(id)) // hash writes never fail
 	return int(h.Sum32() % uint32(n))
 }
 

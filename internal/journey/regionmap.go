@@ -70,7 +70,7 @@ func (m RegionMap) Lair() Point {
 func BuildMap(i int) RegionMap {
 	r := content.Regions[i]
 	h := fnv.New64a()
-	h.Write([]byte(r.ID)) //nolint:errcheck // hash writes never fail
+	h.Write([]byte(r.ID)) // hash writes never fail
 	rng := rand.New(rand.NewSource(int64(h.Sum64())))
 	m := RegionMap{Region: r, Index: i, W: mapW, H: mapH, Towns: map[Point]Town{}, Stages: map[Point]int{}}
 	m.Tiles = make([][]Tile, m.H)
