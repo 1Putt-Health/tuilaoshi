@@ -13,22 +13,29 @@ Mandarin, Journey to the West
 
 ## Promotional text (170 at most)
 
-Walk the road to the West with the monk and his pilgrims, and win back the Mandarin you once knew: one card, one reading, one demon at a time.
+Play the Monkey King from the egg on Flower-Fruit Mountain to the river of sand, and learn Mandarin as you go: words you hear, write by hand and use.
 
 ## Description (4,000 at most)
 
-TuiLaoShi (推老师, "the push teacher") is a Mandarin study game set on the road of Journey to the West (西游记). It is made for learners who studied Chinese once and have grown rusty: you can still read more than you can recall, and the game works that gap.
+TuiLaoShi (推老师, "the push teacher") teaches Mandarin inside Journey to the West (西游记). Play the old story as the Monkey King in a painted 3D world, then study what you met at camp.
+
+Eight chapters to play
+- From the Monkey King's birth and the Dragon King's treasure to the havoc in heaven, the white horse, Pigsy and the river of sand.
+- Every new word does something: hear it, write its strokes, and the gate opens, the staff shrinks, the cloud comes down.
+- Two ways to play: Full story, in Chinese with pinyin and English, or Start small, with a few spoken words a chapter.
+- The scribe's newspaper after a chapter, with signs, notices and news to read.
+- Two players, each with a save of their own. Plays with no connection.
 
 Study at camp
 - Spaced review that adapts to each answer: Again, Hard, Good or Easy.
 - Four kinds of card: recognition, production (type the Chinese), listening, and sentences with a missing word.
-- More than 5,000 simplified characters, with HSK 1 to 6 vocabulary and grammar, each with pinyin, meaning and examples.
+- Simplified characters and vocabulary from HSK 1 to 6, and grammar, with pinyin, meaning and examples.
 
 Read with a gloss on every word
 - Short readings in simplified Chinese. Tap any word for its pinyin and meaning, mark the ones you didn't know, and turn a sentence into a card.
 
 Shadow a line
-- Hear a sentence, say it back, and see which characters were heard. Speech recognition runs on your iPhone where it can.
+- Hear a sentence, say it back, and see which characters were heard. Speech recognition runs on your device where it can.
 
 Walk the road
 - Take the pilgrims west a step at a time. Regions open as your study grows, and the demons of the novel stand in the way.
@@ -38,7 +45,7 @@ Camp papers
 
 Tone colours, voices and sound cues can each be turned off in Settings.
 
-Your progress stays on your iPhone. If you also play TuiLaoShi on a Mac, sign in with Apple to sync your study between the two. There are no ads, no tracking and no purchases.
+Your progress stays on your iPhone or iPad. If you also play TuiLaoShi on a Mac, sign in with Apple to sync your study between the two. There are no ads, no tracking and no purchases.
 
 ## Keywords (100 at most, comma-separated, no spaces after commas)
 
@@ -67,20 +74,24 @@ Answers for the age rating questionnaire, with the reason for each:
 
 | Question | Answer | Why |
 |---|---|---|
-| Cartoon or fantasy violence | Infrequent/Mild | Journey to the West is full of demons, and the pilgrims fight them. In the game a fight is a study duel: you answer cards and the demon is beaten. There is no blood, gore or injury shown. |
+| Cartoon or fantasy violence | Infrequent, to be confirmed | Six of the eight 3D chapters (2, 4, 5, 6, 7, 8) have a staff fight in them, against crabs, guards, thieves and demons, who are knocked down or run away; the other scenes are story, words and exploring. At camp and on the road a fight is a study duel: you answer cards. No blood, gore or injury is shown. **If Apple or Clint counts this as frequent, the rating is 13+.** |
 | Realistic violence | None | Nothing realistic; the fights are fantasy and drawn. |
 | Prolonged graphic or sadistic violence | None | |
 | Profanity or crude humour | None | |
 | Mature or suggestive themes | None | |
-| Horror or fear themes | None | The demons are the novel's, named and faced in text; no frightening scenes or images. |
+| Horror or fear themes | Infrequent | The demons of the novel are seen in the 3D chapters: a bear, a tiger, a river demon with a red beard. Storybook, not horror. |
 | Sexual content or nudity | None | |
-| Alcohol, tobacco or drug use or references | Infrequent/Mild, or None | Some vocabulary and readings name drinks (啤酒 beer, 酒 wine) as words to learn, as any textbook does. Clint decides whether word lists count; it does not change the rating. |
+| Alcohol, tobacco or drug use or references | Infrequent/Mild, or None | Some vocabulary and readings name drinks (啤酒 beer, 酒 wine) as words to learn, as any textbook does. Clint decides whether word lists count. **On Apple's scale even infrequent references give 13+**, so the readings need a look before answering None. |
 | Medical or treatment information | None | A healthcare vocabulary pack teaches words only. |
 | Gambling, simulated gambling, contests | None | |
-| Unrestricted web access | No | The app shows no web pages; Settings links the privacy policy, which opens in Safari. |
+| Unrestricted web access | No | The 3D game is made of web pages carried inside the app, which load nothing from the network; Settings links the privacy policy, which opens in Safari. |
 | User-generated content shared with others | No | Nothing a learner writes is shown to anyone else. |
 | Messaging or chat | No | Learners can't message each other. Talks are with Claude, below. |
 | In-app purchases, ads | No | |
 | AI-generated content | Yes | For invited accounts, Claude writes the gazette and stories, grades writing, and plays the tutor, townspeople and party in talks. Check the rating the questionnaire gives for this answer. |
 
-Mild fantasy violence alone gives 9+ on Apple's scale, so the proposal is **9+**, unless the AI answer raises it.
+Infrequent cartoon or fantasy violence gives 9+ on Apple's scale and frequent gives 13+, so the proposal is **9+** with the two answers in bold confirmed first.
+
+## Availability
+
+Not China mainland: a game there needs a licence number of its own.

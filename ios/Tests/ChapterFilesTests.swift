@@ -44,4 +44,30 @@ struct ChapterFilesTests {
         #expect(files.answer(try url("missing.js"), range: nil) == nil)
         #expect(files.answer(try url("%2e%2e/%2e%2e/etc/hosts"), range: nil) == nil)
     }
+
+    @Test func modulesAndStylesHaveTheTypesABrowserAsksFor() {
+        #expect(ChapterFiles.type("js") == "text/javascript")
+        #expect(ChapterFiles.type("css") == "text/css")
+        #expect(ChapterFiles.type("mp4") == "video/mp4")
+        #expect(ChapterFiles.type("ktx2") != "")
+    }
+
+    @Test func savesLastAndOnlyTheGamesOwn() {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/game-saves.json")
+        let saves = GameSaves(file: file)
+        #expect(saves.all.isEmpty)
+        saves.keep("jw-p1", #"{"name":["小明",1]}"#)
+        saves.keep("other", "x")
+        #expect(GameSaves(file: file).all == ["jw-p1": #"{"name":["小明",1]}"#])
+    }
+
+    @Test func aSaveGoesIntoThePageAsText() {
+        let script = ChapterPage.saves(["jw-p1": #"a"b\c</script>"#])
+        #expect(script.contains(#""jw-p1":"a\"b\\c<\/script>""#))
+    }
+
+    @Test func theLicencesAreInTheApp() {
+        #expect(LicencesView.texts.count > 20)
+        #expect(LicencesView.texts.contains { $0.contains("Arphic Public License") || $0.contains("ARPHIC PUBLIC LICENSE") })
+    }
 }

@@ -2,10 +2,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// The playable 3D chapter: a web page (three.js) carried whole inside the
-/// app, so it plays with no connection. Its files are not in the repo;
-/// scripts/ios-chapter.sh puts them in ios/chapter before a build, and
-/// without them the app opens at camp as it always did.
+/// The 3D game: web pages (three.js) carried whole inside the app, so it
+/// plays with no connection: a map, and a page for each chapter. Its files
+/// are not in the repo; scripts/ios-game.py puts them in ios/chapter before
+/// a build, and without them the app opens at camp as it always did.
 enum PlayableChapter {
     static let folder: URL? = {
         guard let dir = Bundle.main.resourceURL?.appending(path: "chapter", directoryHint: .isDirectory),
@@ -19,7 +19,7 @@ enum PlayableChapter {
     }
 }
 
-/// The chapter, full screen. `leave` goes to camp.
+/// The game, full screen. `leave` goes to camp.
 struct PlayableChapterView: View {
     let folder: URL
     let leave: () -> Void
@@ -41,7 +41,7 @@ struct PlayableChapterView: View {
     }
 }
 
-private struct ChapterPage: UIViewRepresentable {
+struct ChapterPage: UIViewRepresentable {
     let folder: URL
     let leave: () -> Void
 
@@ -53,8 +53,7 @@ private struct ChapterPage: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "chapter")
-        config.userContentController.addUserScript(
-            WKUserScript(source: Self.buttons, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        context.coordinator.addScripts(to: config.userContentController)
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
@@ -75,56 +74,93 @@ private struct ChapterPage: UIViewRepresentable {
         web.loadHTMLString("", baseURL: nil) // stops the music
     }
 
-    /// The app's own two buttons: Study on the title screen, and a small
-    /// house during play that goes back to the title (the page keeps its
-    /// place after each part).
-    static let buttons = """
+    /// Hands the page the players' saves before it reads them, and sends
+    /// every later change to `GameSaves`. The page keeps them in its local
+    /// storage, which iOS may clear.
+    static func saves(_ kept: [String: String]) -> String {
+        let json = (try? JSONEncoder().encode(kept)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        return """
+        (() => {
+          const kept = \(json), set = Storage.prototype.setItem;
+          try { for (const k in kept) set.call(localStorage, k, kept[k]); } catch (e) {}
+          Storage.prototype.setItem = function (k, v) {
+            if (String(k).startsWith('\(GameSaves.prefix)')) webkit.messageHandlers.chapter.postMessage([String(k), String(v)]);
+            return set.call(this, k, v);
+          };
+        })();
+        """
+    }
+
+    /// The way to camp, on the page that asks who is playing and on the map.
+    /// A chapter has its own way back to the map.
+    static let button = """
     (() => {
-      const start = document.querySelector('#start'), snd = document.querySelector('#snd');
-      if (!start) return;
-      const css = 'position:fixed;right:max(12px,env(safe-area-inset-right));z-index:5;display:grid;place-items:center;';
-      const make = (parent, html, label, style, act) => {
+      const css = document.createElement('style');
+      css.textContent = `.camp{min-height:48px;padding:3px 18px;border-radius:26px;background:rgba(10,28,36,.62);color:#f6ecd4;font-weight:700;flex:none;white-space:nowrap}
+        #pick .camp{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+        @media(max-width:600px){#pick .camp{position:static}#bar .camp i{display:none}#bar h1{white-space:nowrap}}
+        .camp i{font-style:normal}`;
+      document.head.append(css);
+      for (const parent of [document.querySelector('#pick'), document.querySelector('#bar')]) {
+        if (!parent) continue;
         const b = document.createElement('button');
-        b.className = 'card'; b.innerHTML = html; b.setAttribute('aria-label', label);
-        b.style.cssText = css + style; b.onclick = act; parent.append(b); return b;
-      };
-      const study = make(start, '<span><span class="zh">营地</span> Study</span>', 'Study',
-        'top:max(12px,env(safe-area-inset-top));height:52px;padding:0 18px;font-weight:700',
-        () => webkit.messageHandlers.chapter.postMessage('leave'));
-      const home = make(document.body, '<svg viewBox="0 0 28 28" width="28" fill="none" stroke="#3f4a4f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14L14 5l10 9"/><path d="M7 12v11h14V12" fill="#cfe3dd"/></svg>',
-        'Back to the title', 'top:calc(max(12px,env(safe-area-inset-top)) + 62px);width:52px;height:52px',
-        () => location.reload());
-      // On an upright iPhone the corner belongs to the title, so Study goes
-      // under the two ways to play.
-      const narrow = matchMedia('(max-width:600px)');
-      const place = () => {
-        study.style.position = narrow.matches ? 'static' : 'fixed';
-        study.style.marginTop = narrow.matches ? '12px' : '';
-      };
-      narrow.addEventListener('change', place);
-      place();
-      // Only on a change: setting it again would wake the observer forever.
-      const hide = (b, on) => { if (b.hidden !== on) b.hidden = on; };
-      const show = () => {
-        const title = !start.hidden && !start.classList.contains('off');
-        hide(study, !title);
-        hide(home, title || !snd || snd.hidden || document.body.classList.contains('film'));
-      };
-      new MutationObserver(show).observe(document.body, {subtree: true, attributes: true, attributeFilter: ['hidden', 'class']});
-      show();
+        b.className = 'camp';
+        b.innerHTML = '<span class="zh">营地</span><i> Study</i>';
+        b.setAttribute('aria-label', 'Study');
+        b.onclick = () => webkit.messageHandlers.chapter.postMessage('leave');
+        parent.append(b);
+      }
     })();
     """
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var leave: () -> Void
+        let saves = GameSaves()
         init(leave: @escaping () -> Void) { self.leave = leave }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if message.body as? String == "leave" { leave() }
+            if let change = message.body as? [String], change.count == 2 { saves.keep(change[0], change[1]) }
         }
 
         /// iOS ends the page's process when memory runs short; start it again.
-        func webViewWebContentProcessDidTerminate(_ web: WKWebView) { web.reload() }
+        func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            // The page starts from the saves as they are now, not as they
+            // were when the game was opened.
+            addScripts(to: web.configuration.userContentController)
+            web.reload()
+        }
+
+        func addScripts(to scripts: WKUserContentController) {
+            scripts.removeAllUserScripts()
+            scripts.addUserScript(WKUserScript(source: ChapterPage.saves(saves.all), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            scripts.addUserScript(WKUserScript(source: ChapterPage.button, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
+    }
+}
+
+/// The players' saves in the game, in a file of the app's own, so that they
+/// last and go into the device's backup.
+@MainActor
+final class GameSaves {
+    static let prefix = "jw-"
+    private let file: URL
+    private(set) var all: [String: String]
+
+    init(file: URL = URL.applicationSupportDirectory.appending(path: "game-saves.json")) {
+        self.file = file
+        all = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))) ?? [:]
+    }
+
+    func keep(_ key: String, _ value: String) {
+        guard key.hasPrefix(Self.prefix), all[key] != value else { return }
+        all[key] = value
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(all).write(to: file, options: .atomic)
+        } catch {
+            print("game saves: \(error)")
+        }
     }
 }
 
@@ -156,7 +192,7 @@ final class ChapterFiles: NSObject, WKURLSchemeHandler {
         guard file.path.hasPrefix(folder.path + "/"),
               let whole = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
         var headers = [
-            "Content-Type": UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream",
+            "Content-Type": Self.type(file.pathExtension),
             "Accept-Ranges": "bytes",
             "Cache-Control": "no-cache",
         ]
@@ -170,6 +206,18 @@ final class ChapterFiles: NSObject, WKURLSchemeHandler {
         headers["Content-Length"] = String(data.count)
         guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else { return nil }
         return (response, data)
+    }
+
+    /// A module or a style sheet with the wrong type is refused, so those the
+    /// game can't do without are named here.
+    static func type(_ ending: String) -> String {
+        switch ending {
+        case "html": "text/html; charset=utf-8"
+        case "js": "text/javascript"
+        case "css": "text/css"
+        case "wasm": "application/wasm"
+        default: UTType(filenameExtension: ending)?.preferredMIMEType ?? "application/octet-stream"
+        }
     }
 
     /// "bytes=0-1", "bytes=100-" or "bytes=-50" as a range of a file.
