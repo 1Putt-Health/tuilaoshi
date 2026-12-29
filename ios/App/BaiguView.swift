@@ -230,8 +230,7 @@ struct CampFightsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let fights {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("营中之战 Fights at camp").font(Theme.heading(20))
+                MistSection(title: "营中之战 Fights at camp") {
                     foe("心魔", fights.inner, start: .innerDemon, id: "camp.inner")
                     if let n = fights.nightmare { foe("梦魇", n, start: .nightmare, id: "camp.nightmare") }
                 }
@@ -271,19 +270,21 @@ struct CampFightsPanel: View {
         Button { fighting = start } label: {
             HStack(spacing: 12) {
                 if let p = f.portrait, let img = UIImage(named: p) {
-                    Image(uiImage: img).resizable().scaledToFill().frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 8))
+                    Image(uiImage: img).resizable().scaledToFill().frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 12))
+                        .opacity(f.awake ? 1 : 0.6).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(label) \(f.name) \(f.english)").font(.headline)
-                    Text(f.says + (f.first == true ? " Its first win pays an ingot." : "")).font(.caption).foregroundStyle(.secondary)
+                    Text(f.says + (f.first == true ? " Its first win pays an ingot." : "")).font(.caption).foregroundStyle(Theme.soft)
                 }
-                Spacer(minLength: 0)
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: f.awake ? "chevron.right" : "moon.zzz").font(.caption.weight(.semibold)).foregroundStyle(Theme.soft).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(.background.secondary, in: .rect(cornerRadius: 12))
+            .padding(.vertical, 10)
+            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowButton())
         .disabled(!f.awake)
         .accessibilityIdentifier(id)
     }

@@ -23,21 +23,21 @@ struct IncenseRow: View {
             if let rest {
                 if rest.today {
                     Label("Incense burns: today is your rest day. The streak holds.", systemImage: "flame")
-                        .foregroundStyle(Theme.ochre)
+                        .foregroundStyle(Theme.deepOchre)
                         .accessibilityIdentifier("incense.burning")
                 } else if let taken = rest.taken {
                     Text("This week's rest day was \(taken). Another comes on Monday.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Theme.soft)
                 } else {
                     Button { Task { await burn() } } label: {
                         Label("烧香 Burn incense and rest today", systemImage: "flame")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(OutlineButton())
                     .accessibilityIdentifier("incense.burn")
-                    Text("Once a week, a day of rest keeps the streak.").font(.caption).foregroundStyle(.secondary)
+                    Text("Once a week, a day of rest keeps the streak.").font(.caption).foregroundStyle(Theme.soft)
                 }
             }
-            if let note { Text(note).font(.footnote).foregroundStyle(Theme.cinnabar) }
+            if let note { Text(note).font(.footnote).foregroundStyle(Theme.deepCinnabar) }
         }
         .task(id: engine.status) { rest = try? await engine.restDay() }
     }

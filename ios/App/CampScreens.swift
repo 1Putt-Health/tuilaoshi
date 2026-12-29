@@ -50,6 +50,16 @@ enum Paper: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    var detail: String {
+        switch self {
+        case .letter: "What Guanyin saw of your last week"
+        case .gazette: "The week's news from the road"
+        case .diary: "Write your day in Chinese"
+        case .progress: "The last seven days, and your achievements"
+        case .web: "Your words, tied by the characters they share"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .letter: "envelope"

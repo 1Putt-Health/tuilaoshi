@@ -3,7 +3,7 @@ import SwiftUI
 /// Camp's rows to the party's bonds and the character forge.
 struct PartyDoors: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 0) {
             row("师徒情谊 Bonds", "Talk with the disciples, duel in idioms, read the scenes bonds open",
                 symbol: "person.3", id: "door.party") { PartyView() }
             row("字炉 Character forge", "Build the characters you're learning from their parts",
@@ -11,23 +11,11 @@ struct PartyDoors: View {
         }
     }
 
-    private func row(_ title: String, _ subtitle: String, symbol: String, id: String,
+    private func row(_ title: String, _ detail: String, symbol: String, id: String,
                      @ViewBuilder to: @escaping () -> some View) -> some View {
-        NavigationLink(destination: to) {
-            Label {
-                VStack(alignment: .leading) {
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-                }
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(Theme.ochre)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(.background.secondary, in: .rect(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
+        NavigationLink(destination: to) { MistRow(title: title, detail: detail, symbol: symbol, leads: true) }
+            .buttonStyle(RowButton())
+            .accessibilityIdentifier(id)
     }
 }
 

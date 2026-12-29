@@ -183,24 +183,11 @@ struct ChecksPanel: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("土地公 The Earth God").font(Theme.heading(20))
+        MistSection(title: "土地公 The Earth God") {
             ForEach(doors, id: \.id) { d in
-                NavigationLink { screen(d.id) } label: {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(d.title).font(.headline)
-                            Text(d.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: d.symbol).foregroundStyle(Theme.ochre)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(.background.secondary, in: .rect(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("door.\(d.id)")
+                NavigationLink { screen(d.id) } label: { MistRow(title: d.title, detail: d.subtitle, symbol: d.symbol, leads: true) }
+                    .buttonStyle(RowButton())
+                    .accessibilityIdentifier("door.\(d.id)")
             }
         }
     }
