@@ -12,7 +12,9 @@ import (
 // isn't fresh again in a session that also ended yesterday (#328).
 func TestFreshAnswersCountOnTheSessionsOwnDay(t *testing.T) {
 	store := newTestStore(t)
-	yesterday := time.Now().AddDate(0, 0, -1)
+	// Noon, so that an hour later is still the same day whenever this runs.
+	now := time.Now()
+	yesterday := time.Date(now.Year(), now.Month(), now.Day()-1, 12, 0, 0, 0, now.Location())
 	first := model.Session{StartedAt: yesterday, EndedAt: yesterday.Add(time.Minute), Type: "drill",
 		Items: []model.SessionItem{{CardID: "a", Correct: true}}}
 	if err := store.WriteSession(first); err != nil {
