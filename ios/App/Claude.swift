@@ -75,7 +75,7 @@ enum ClaudeTrouble {
             return "Today's Claude calls on the game's server are used up. They come back at midnight UTC."
         }
         if message.contains("sign in again") {
-            return "The game's server didn't accept this iPhone's sign-in. Sign out and in again in Settings."
+            return "The game's server didn't accept this device's sign-in. Sign out and in again in Settings."
         }
         if message.contains("invited accounts") {
             return "Claude features are for invited accounts. This one isn't on the list yet, so nothing was spent."

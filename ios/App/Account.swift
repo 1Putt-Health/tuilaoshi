@@ -50,6 +50,10 @@ final class Account {
     /// What the app says when Claude is refused to an account not invited.
     nonisolated static let notInvited = "Claude features are for invited accounts."
 
+    /// Whether to offer the course download: it is for invited accounts too,
+    /// so nobody else is shown a button that could only be refused.
+    var courseOffered: Bool { signedIn && claudeInvited != false }
+
     /// Whether the learner lets Claude read what they write (ClaudeConsent);
     /// signing out or deleting the account takes it back.
     var claudeAgreed: Bool {
@@ -141,7 +145,7 @@ final class Account {
     }
 
     /// Deletes the account and the progress synced to the server, for every
-    /// device, then forgets the token here. Progress on this iPhone stays.
+    /// device, then forgets the token here. Progress on this device stays.
     func deleteAccount() async {
         guard let token, !deleting else { return }
         error = nil
@@ -213,7 +217,7 @@ struct AccountSection: View {
     var body: some View {
         Section("Account and sync") {
             if Account.server.isEmpty {
-                Text("Sync and Claude come with the game's server, which isn't set up yet. Progress is kept on this iPhone.")
+                Text("Sync and Claude come with the game's server, which isn't set up yet. Progress is kept on this device.")
                     .font(.footnote).foregroundStyle(.secondary)
             } else if account.signedIn {
                 Label("Signed in", systemImage: "checkmark.seal")
@@ -237,8 +241,10 @@ struct AccountSection: View {
                     Text("On the Mac, run:  tuilaoshi -pair \(code)").font(.callout.monospaced()).textSelection(.enabled)
                     Text("The code works once, for 10 minutes.").font(.caption).foregroundStyle(.secondary)
                 }
-                Button("Download the course") { Task { await engine.downloadContent() } }
-                    .disabled(engine.content.isDownloading)
+                if account.courseOffered {
+                    Button("Download the course") { Task { await engine.downloadContent() } }
+                        .disabled(engine.content.isDownloading)
+                }
                 ContentStatus()
                 Button("Sign out", role: .destructive) {
                     account.signOut()
@@ -256,12 +262,12 @@ struct AccountSection: View {
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("This deletes your account and the progress synced to the server, for every device, and can't be undone. The progress on this iPhone stays.")
+                        Text("This deletes your account and the progress synced to the server, for every device, and can't be undone. The progress on this device stays.")
                     }
             } else {
                 if account.deleted {
                     Label("Account deleted", systemImage: "trash")
-                    Text("Your account and the progress synced to the server are gone. The progress on this iPhone stays; sign in again to start a new account.")
+                    Text("Your account and the progress synced to the server are gone. The progress on this device stays; sign in again to start a new account.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 SignInWithAppleButton(.signIn) { $0.requestedScopes = [.email] } onCompletion: { result in
@@ -274,7 +280,7 @@ struct AccountSection: View {
                 .frame(height: 44)
                 ContentStatus()
             }
-            if let policy = URL(string: "https://tuilaoshi.vercel.app/privacy") {
+            if let policy = URL(string: "https://tuilaoshi.app/privacy") {
                 Link("Privacy policy", destination: policy).accessibilityIdentifier("settings.privacy")
             }
             if let e = account.error { Text(e).font(.footnote).foregroundStyle(Theme.cinnabar) }

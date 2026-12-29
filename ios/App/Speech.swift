@@ -80,7 +80,7 @@ final class Microphone: ShadowEar {
             return "Shadowing needs the microphone: allow it in Settings › 推老师."
         }
         guard let recognizer, recognizer.isAvailable else {
-            return "Mandarin speech recognition isn't available on this iPhone right now."
+            return "Mandarin speech recognition isn't available on this device right now."
         }
         return nil
     }
