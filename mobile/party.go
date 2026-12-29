@@ -82,11 +82,14 @@ type partyMember struct {
 	Refusal     string      `json:"refusal,omitempty"` // why not, when not
 }
 
+// onPhone words an ability for the phone, where no key is pressed.
+var onPhone = strings.NewReplacer("press w to strike out", "strikes out", " (w)", "")
+
 func toMember(m bonds.Member) partyMember {
 	r := m.Rank()
 	rank := journey.BondRanks[r]
-	out := partyMember{Name: m.Name, English: m.English, Joined: m.Unlocked, Stage: m.Stage, Ability: m.Ability, AbilityDesc: m.AbilityDesc,
-		Rank: rank.Name, RankEnglish: rank.English, Points: m.Points, Upgrade: m.Bond.UpgradeDesc,
+	out := partyMember{Name: m.Name, English: m.English, Joined: m.Unlocked, Stage: m.Stage, Ability: m.Ability, AbilityDesc: onPhone.Replace(m.AbilityDesc),
+		Rank: rank.Name, RankEnglish: rank.English, Points: m.Points, Upgrade: onPhone.Replace(m.Bond.UpgradeDesc),
 		UpgradeAt: journey.BondRanks[journey.BondUpgradeRank].Name, Upgraded: m.Upgraded(), Scenes: []bondScene{},
 		Talks: bonds.TalkRefusal(m) == "", Duels: bonds.DuelRefusal(m) == ""}
 	if r+1 < len(journey.BondRanks) {

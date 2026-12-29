@@ -34,7 +34,7 @@ final class PartyScreensUITests: XCTestCase {
     /// scene opens and reads.
     func testATalkOpensTheFirstScene() throws {
         let server = try StubServer(reply: "小兄弟，你今天学习了吗？\nBOND: 2")
-        let app = party("50", ["-stub-server", server.url, "-test-token", "ui-test"])
+        let app = party("50", ["-stub-server", server.url, "-test-token", "ui-test", "-claude.agreed", "YES"])
         app.buttons["member.talk"].tap()
         let input = app.descendants(matching: .any)["talk.input"]
         XCTAssertTrue(input.waitForExistence(timeout: 30), "the talk should open")

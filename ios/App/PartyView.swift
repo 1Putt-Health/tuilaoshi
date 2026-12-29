@@ -191,6 +191,7 @@ struct PartyView: View {
                 VStack(alignment: .leading, spacing: 6) { name(m); rank(m) }
             }
             (Text(m.ability).font(.callout.weight(.semibold)) + Text(" \(m.abilityDesc)").font(.callout))
+                .fixedSize(horizontal: false, vertical: true) // or it is cut to a line
             if !m.joined {
                 Text("\(m.name) joins the pilgrimage at tribulation \(m.stage).").font(.footnote).foregroundStyle(Theme.deepOchre)
             }
@@ -245,7 +246,7 @@ struct PartyView: View {
                         MistRow(title: s.open ? s.title ?? "" : "？？？", detail: s.open ? s.english ?? "" : "Opens at \(s.opensAt ?? "a later rank")",
                                 symbol: s.open ? "book" : "lock", leads: s.open)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowButton())
                     .disabled(!s.open)
                     .accessibilityIdentifier("member.scene.\(i)")
                 }
@@ -255,7 +256,7 @@ struct PartyView: View {
 }
 
 /// Where the party's painting lies on a screen: the pilgrims across its
-/// width, their feet a little under halfway down.
+/// width, their feet a little past halfway down.
 struct PartyPainting {
     /// The vista with all four disciples on the road.
     static let name = "vista-xiliang"
@@ -276,7 +277,7 @@ struct PartyPainting {
         // short screen, but never so small that the painting ends inside it.
         scale = max(min(screen.width / 550, screen.height * 0.0009), screen.width / Self.size.width)
         origin = CGPoint(x: min(0, max(screen.width - Self.size.width * scale, screen.width / 2 - 905 * scale)),
-                         y: min(0, screen.height * 0.54 - 755 * scale))
+                         y: min(0, screen.height * 0.555 - 755 * scale))
     }
 
     /// The painting's lower edge, where the mist is whole.

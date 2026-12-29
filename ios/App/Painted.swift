@@ -103,7 +103,7 @@ struct MistRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                if let symbol { Image(systemName: symbol).foregroundStyle(Theme.deepJade).frame(width: 28).accessibilityHidden(true) }
+                if let symbol { Image(systemName: symbol).foregroundStyle(Theme.deepJade).frame(minWidth: 28).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     Text(detail).font(.caption).foregroundStyle(Theme.soft)
@@ -118,6 +118,14 @@ struct MistRow: View {
             Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1).accessibilityHidden(true)
         }
         .contentShape(.rect)
+    }
+}
+
+/// A row that can be tapped. Closed, it reads as clearly as the others:
+/// its symbol says why.
+struct RowButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 
