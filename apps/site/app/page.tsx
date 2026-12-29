@@ -1,4 +1,5 @@
 import Image, { type StaticImageData } from "next/image";
+import fight from "@/images/fight.jpg";
 import hear from "@/images/hear.jpg";
 import monkey from "@/images/monkey-sun.jpg";
 import use from "@/images/use.jpg";
@@ -32,9 +33,17 @@ export default function Home() {
       <section className="hero">
         <Image className="hero-art" src={monkey} alt="The young Monkey King, grinning, in front of a huge pale sun" preload sizes="(max-width: 760px) 100vw, 60vw" />
         <div className="hero-text">
-          <h1>Learn Mandarin by living the great Chinese stories</h1>
-          <p>TuiLaoShi is a painted 3D game. You hear a word, write it by hand, and use it to get through the scene. In the first story, you are the Monkey King.</p>
+          <h1>The video game that teaches you Mandarin</h1>
+          <p>Play through the great Chinese stories in a painted 3D world, and use every word you learn to win. In the first story, you are the Monkey King.</p>
           <p className="soon">Coming to iPhone and iPad</p>
+        </div>
+      </section>
+
+      <section className="play" aria-labelledby="play">
+        <Image src={fight} alt="A fight in the Dragon King’s palace: the Monkey King dodges two giant crabs as the word 左 (zuǒ), left, appears, with hearts at the top and buttons to jump and hit" sizes="(max-width: 1000px) 100vw, 62vw" />
+        <div>
+          <h2 id="play">Run, jump and fight in Chinese</h2>
+          <p>Two crabs charge. The scribe shouts 左 (zuǒ), left, and you dodge left. Fill the brush with ink, write a power word, and strike.</p>
         </div>
       </section>
 

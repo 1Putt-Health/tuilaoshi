@@ -25,11 +25,11 @@ const pinyin = localFont({
 const kai = localFont({ src: "../fonts/kai.woff2", variable: "--kai", adjustFontFallback: false });
 
 const description =
-  "A painted 3D game that teaches Mandarin through the great Chinese stories, starting with Journey to the West. Hear a word, write it by hand, and use it to get through the scene.";
+  "A video game for iPhone and iPad that teaches you Mandarin. Play through the great Chinese stories in a painted 3D world, starting with Journey to the West.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://tuilaoshi.app"),
-  title: { default: "推老师 TuiLaoShi: learn Mandarin through the great Chinese stories", template: "%s | TuiLaoShi" },
+  title: { default: "推老师 TuiLaoShi: the video game that teaches you Mandarin", template: "%s | TuiLaoShi" },
   description,
   openGraph: { type: "website", siteName: "TuiLaoShi", description },
   twitter: { card: "summary_large_image" },

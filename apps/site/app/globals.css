@@ -38,6 +38,10 @@ ol { list-style: none; margin: 0; padding: 0; }
 .hero p { margin-top: 20px; font-size: 1.3125rem; line-height: 1.4; }
 .hero .soon { display: inline-block; padding: 10px 20px; border-radius: 6px; background: var(--red); color: #fff; font-weight: 700; font-size: 1.1875rem; }
 
+.play { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: center; background: #0d4a52; color: #e4f6f3; }
+.play img { width: 100%; border-radius: 6px; }
+.play p { margin-top: 18px; font-size: 1.3125rem; }
+
 .lead { margin-top: 16px; max-width: 36em; font-size: 1.3125rem; }
 
 .fire { background: var(--ember); color: #ffeeda; }
@@ -69,6 +73,7 @@ ol { list-style: none; margin: 0; padding: 0; }
 .paper a { color: var(--red); overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) {
+  .play { grid-template-columns: minmax(0, 1fr); }
   .chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Phones, and tablets held upright: the text above, the painting below. */
