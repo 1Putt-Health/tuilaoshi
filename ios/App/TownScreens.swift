@@ -21,12 +21,12 @@ struct QuestScreen: View {
         List {
             if let n = notice {
                 Section {
-                    Text("\(n.giver) · \(n.giverEnglish)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(n.giver) · \(n.giverEnglish)").font(.caption).foregroundStyle(Theme.soft)
                     ChineseText(text: n.text)
-                    if let en = answer?.english ?? n.english { Text(en).font(.callout).foregroundStyle(.secondary) }
+                    if let en = answer?.english ?? n.english { Text(en).font(.callout).foregroundStyle(Theme.soft) }
                 }
                 if let closed = n.closed {
-                    Text(closed).foregroundStyle(Theme.ochre)
+                    Text(closed).foregroundStyle(Theme.deepOchre)
                 } else {
                     switch n.kind {
                     case "write": writing(n)
@@ -34,14 +34,14 @@ struct QuestScreen: View {
                     default: reading(n)
                     }
                 }
-                if let note { Text(note).foregroundStyle(Theme.ochre).accessibilityIdentifier("quest.note") }
+                if let note { Text(note).foregroundStyle(Theme.deepOchre).accessibilityIdentifier("quest.note") }
                 TownTrouble(action: action)
             } else {
                 TownLoading(action: action, load: load)
             }
         }
         .navigationTitle(notice?.title ?? "告示 A notice")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
         .toolbar {
             if let n = notice {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -65,8 +65,8 @@ struct QuestScreen: View {
                     HStack {
                         Text(c)
                         Spacer()
-                        if let a = answer, c == a.right { Image(systemName: "checkmark").foregroundStyle(Theme.jade) }
-                        else if answer != nil, c == picked { Image(systemName: "xmark").foregroundStyle(Theme.cinnabar) }
+                        if let a = answer, c == a.right { Image(systemName: "checkmark").foregroundStyle(Theme.deepJade) }
+                        else if answer != nil, c == picked { Image(systemName: "xmark").foregroundStyle(Theme.deepCinnabar) }
                     }
                 }
                 .disabled(answer != nil || action.busy)
@@ -77,7 +77,7 @@ struct QuestScreen: View {
         }
         if let a = answer {
             Text(a.correct ? "Right! \(n.giver) pays you \(a.pay) 铜钱." : "Not quite. Come back tomorrow and read it again.")
-                .foregroundStyle(a.correct ? Theme.jade : Theme.ochre)
+                .foregroundStyle(a.correct ? Theme.deepJade : Theme.deepOchre)
                 .accessibilityIdentifier("quest.result")
         }
     }
@@ -99,7 +99,7 @@ struct QuestScreen: View {
                 }
                 .disabled(sending || written.trimmingCharacters(in: .whitespaces).isEmpty || (grade?.score ?? 0) > 0)
             } else {
-                Text(ClaudeTrouble.signedOut("Writing requests are graded by Claude, which")).foregroundStyle(.secondary)
+                Text(ClaudeTrouble.signedOut("Writing requests are graded by Claude, which")).foregroundStyle(Theme.soft)
             }
         } footer: {
             Text("Up to +\(n.pay) 铜钱 when \(n.giver) is pleased with it.")
@@ -107,7 +107,7 @@ struct QuestScreen: View {
         if let g = grade {
             Section {
                 Text(g.score > 0 ? "\(n.giver) is pleased and pays you \(g.pay) 铜钱." : "Not yet: edit it and send again.")
-                    .foregroundStyle(g.score > 0 ? Theme.jade : Theme.ochre)
+                    .foregroundStyle(g.score > 0 ? Theme.deepJade : Theme.deepOchre)
                 Text(g.feedback).font(.callout)
             }
         }
@@ -126,7 +126,7 @@ struct QuestScreen: View {
             case "collect":
                 Button("Collect your reward") { Task { await hunt() } }
             case "hunting":
-                Text("Under way: \(n.beaten ?? 0) of \(n.count ?? 1) beaten on the road's wild ground.").foregroundStyle(.secondary)
+                Text("Under way: \(n.beaten ?? 0) of \(n.count ?? 1) beaten on the road's wild ground.").foregroundStyle(Theme.soft)
             default:
                 Button("Accept the hunt") { Task { await hunt() } }
             }
@@ -154,7 +154,7 @@ struct BuyScreen: View {
     var body: some View {
         List {
             Section {
-                Text("The shopkeeper looks up: 要什么？ Say it with the right measure word.").foregroundStyle(.secondary)
+                Text("The shopkeeper looks up: 要什么？ Say it with the right measure word.").foregroundStyle(Theme.soft)
                 if let ask { ChineseText(text: result?.said ?? ask.asked, size: 24) }
             }
             if let ask {
@@ -164,8 +164,8 @@ struct BuyScreen: View {
                             HStack {
                                 Text(m).font(.title2)
                                 Spacer()
-                                if let r = result, m == r.right { Image(systemName: "checkmark").foregroundStyle(Theme.jade) }
-                                else if result != nil, m == picked { Image(systemName: "xmark").foregroundStyle(Theme.cinnabar) }
+                                if let r = result, m == r.right { Image(systemName: "checkmark").foregroundStyle(Theme.deepJade) }
+                                else if result != nil, m == picked { Image(systemName: "xmark").foregroundStyle(Theme.deepCinnabar) }
                             }
                         }
                         .disabled(result != nil || action.busy)
@@ -177,15 +177,15 @@ struct BuyScreen: View {
                 Section {
                     if !r.correct, let laugh = r.laugh {
                         ChineseText(text: laugh)
-                        if let en = r.laughEnglish { Text(en).font(.callout).foregroundStyle(.secondary) }
+                        if let en = r.laughEnglish { Text(en).font(.callout).foregroundStyle(Theme.soft) }
                     } else if r.correct && r.sold != false {
                         ChineseText(text: "老板：好嘞！")
                     }
                     if r.sold == false {
                         ChineseText(text: "老板摇摇头：“钱不够啊。”")
-                        Text("The shopkeeper shakes his head: that isn't enough money.").font(.callout).foregroundStyle(.secondary)
+                        Text("The shopkeeper shakes his head: that isn't enough money.").font(.callout).foregroundStyle(Theme.soft)
                     }
-                    Text(r.note).foregroundStyle(Theme.ochre).accessibilityIdentifier("buy.note")
+                    Text(r.note).foregroundStyle(Theme.deepOchre).accessibilityIdentifier("buy.note")
                 }
             }
             if ask == nil {
@@ -195,7 +195,7 @@ struct BuyScreen: View {
             }
         }
         .navigationTitle(sandals ? "草鞋 Straw sandals" : "杂货铺 The store")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
         .task { await load() }
     }
 
@@ -224,11 +224,11 @@ struct AlmsScreen: View {
     var body: some View {
         List {
             if let note = scene?.note {
-                Text(note).foregroundStyle(Theme.ochre).accessibilityIdentifier("alms.note")
+                Text(note).foregroundStyle(Theme.deepOchre).accessibilityIdentifier("alms.note")
             } else if let s = scene, let text = s.text {
                 Section {
                     ChineseText(text: text)
-                    if let r = result { Text(r.english).font(.callout).foregroundStyle(.secondary) }
+                    if let r = result { Text(r.english).font(.callout).foregroundStyle(Theme.soft) }
                 }
                 Section("你说 You say") {
                     ForEach(Array((s.choices ?? []).enumerated()), id: \.offset) { i, c in
@@ -237,11 +237,11 @@ struct AlmsScreen: View {
                                 HStack {
                                     ChineseText(text: c, size: 18)
                                     Spacer()
-                                    if let r = result, i == r.right { Image(systemName: "checkmark").foregroundStyle(Theme.jade) }
-                                    else if result != nil, i == picked { Image(systemName: "xmark").foregroundStyle(Theme.cinnabar) }
+                                    if let r = result, i == r.right { Image(systemName: "checkmark").foregroundStyle(Theme.deepJade) }
+                                    else if result != nil, i == picked { Image(systemName: "xmark").foregroundStyle(Theme.deepCinnabar) }
                                 }
                                 if let r = result, i < r.choicesEnglish.count {
-                                    Text(r.choicesEnglish[i]).font(.caption).foregroundStyle(.secondary)
+                                    Text(r.choicesEnglish[i]).font(.caption).foregroundStyle(Theme.soft)
                                 }
                             }
                         }
@@ -254,10 +254,10 @@ struct AlmsScreen: View {
                     Section {
                         if r.fitting, let thanks = r.thanks {
                             ChineseText(text: thanks)
-                            Text(r.thanksEnglish ?? "").font(.callout).foregroundStyle(.secondary)
-                            Text("+\(r.food ?? 0) 斋饭, and the party's spirits lift.").foregroundStyle(Theme.jade)
+                            Text(r.thanksEnglish ?? "").font(.callout).foregroundStyle(Theme.soft)
+                            Text("+\(r.food ?? 0) 斋饭, and the party's spirits lift.").foregroundStyle(Theme.deepJade)
                         } else {
-                            Text("They frown and turn away. A monk asks humbly; try again tomorrow.").foregroundStyle(Theme.ochre)
+                            Text("They frown and turn away. A monk asks humbly; try again tomorrow.").foregroundStyle(Theme.deepOchre)
                         }
                     }
                 }
@@ -266,7 +266,7 @@ struct AlmsScreen: View {
             }
         }
         .navigationTitle("化缘 Asking for alms")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
         .task { await load() }
     }
 
@@ -295,22 +295,22 @@ struct RiddleScreen: View {
     var body: some View {
         List {
             if let note = riddle?.note {
-                Text(note).foregroundStyle(Theme.ochre)
+                Text(note).foregroundStyle(Theme.deepOchre)
             } else if let r = riddle, let text = r.riddle {
                 Section {
-                    Text("A paper lantern sways, a riddle on it. 猜一个字: guess the character.").foregroundStyle(.secondary)
+                    Text("A paper lantern sways, a riddle on it. 猜一个字: guess the character.").foregroundStyle(Theme.soft)
                     ChineseText(text: "谜面：" + text, size: 22)
                 }
                 if r.over {
                     Section {
                         HStack {
                             Text("谜底：\(r.answer ?? "")").font(.title)
-                            Pinyin.coloured(r.pinyin ?? "").font(.title3.italic())
+                            Pinyin.coloured(r.pinyin ?? "", onMist: true).font(.title3.italic())
                         }
                         Text(r.english ?? "")
-                        Text(r.explain ?? "").font(.callout).foregroundStyle(.secondary)
+                        Text(r.explain ?? "").font(.callout).foregroundStyle(Theme.soft)
                         Text(r.solved ? "猜中了！The lantern keeper pays you \(r.pay) 铜钱." : "The lantern keeper smiles and tells you the answer.")
-                            .foregroundStyle(r.solved ? Theme.jade : Theme.ochre)
+                            .foregroundStyle(r.solved ? Theme.deepJade : Theme.deepOchre)
                             .accessibilityIdentifier("riddle.result")
                     }
                 } else {
@@ -320,7 +320,7 @@ struct RiddleScreen: View {
                             .accessibilityIdentifier("riddle.guess")
                         Button("Guess") { Task { await guessIt() } }.disabled(guess.trimmingCharacters(in: .whitespaces).isEmpty || action.busy)
                         TownTrouble(action: action)
-                        if let missed { Text(missed).foregroundStyle(Theme.ochre) }
+                        if let missed { Text(missed).foregroundStyle(Theme.deepOchre) }
                     } footer: {
                         Text("\(r.triesLeft) \(r.triesLeft == 1 ? "try" : "tries") left · +\(r.pay) 铜钱 if guessed")
                     }
@@ -330,7 +330,7 @@ struct RiddleScreen: View {
             }
         }
         .navigationTitle(riddle?.feast == true ? "元宵灯会 The Lantern Festival" : "灯谜 A lantern riddle")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
         .task { await load() }
     }
 

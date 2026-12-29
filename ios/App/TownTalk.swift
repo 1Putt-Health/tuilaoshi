@@ -12,9 +12,9 @@ private struct Talk: View {
     var body: some View {
         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
             VStack(alignment: .leading, spacing: 2) {
-                Text(l.them ? them : "你 You").font(.caption.bold()).foregroundStyle(l.them ? Theme.ochre : Theme.slate)
+                Text(l.them ? them : "你 You").font(.caption.bold()).foregroundStyle(l.them ? Theme.deepOchre : Theme.soft)
                 if l.them { ChineseText(text: l.chinese, size: 18) } else { Text(l.chinese).font(.system(size: 18)) }
-                if let en = l.english, !en.isEmpty { Text(en).font(.caption).foregroundStyle(.secondary) }
+                if let en = l.english, !en.isEmpty { Text(en).font(.caption).foregroundStyle(Theme.soft) }
             }
         }
     }
@@ -29,7 +29,7 @@ private struct SayBox: View {
 
     var body: some View {
         if let busy {
-            HStack { ProgressView(); Text(busy).foregroundStyle(.secondary) }
+            HStack { ProgressView(); Text(busy).foregroundStyle(Theme.soft) }
         } else {
             TextField(prompt, text: $text, axis: .vertical).lineLimit(1...4)
                 .accessibilityIdentifier("talk.box")
@@ -68,7 +68,7 @@ struct HaggleScreen: View {
                             }
                             Button("Buy at \(h.price) 铜钱") { Task { await buy() } }.disabled(action.busy)
                         }
-                        if let note = h.note { Text(note).foregroundStyle(Theme.ochre) }
+                        if let note = h.note { Text(note).foregroundStyle(Theme.deepOchre) }
                     } footer: {
                         Text(h.bought ? "" : "\(h.roundsLeft) \(h.roundsLeft == 1 ? "round" : "rounds") of bargaining left.")
                     }
@@ -76,12 +76,12 @@ struct HaggleScreen: View {
                     ProgressView()
                 }
             } else {
-                Text(ClaudeTrouble.signedOut("Haggling with the merchant, played by Claude,")).foregroundStyle(.secondary)
+                Text(ClaudeTrouble.signedOut("Haggling with the merchant, played by Claude,")).foregroundStyle(Theme.soft)
             }
-            if let trouble = action.error { Text(trouble).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("claude.trouble") }
+            if let trouble = action.error { Text(trouble).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("claude.trouble") }
         }
         .navigationTitle("讨价还价 Haggling")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
         .task {
             guard let s = account.claude else { return }
             await action.run(explain: ClaudeTrouble.explain) { haggle = try await engine.startHaggle(town, via: s) }
@@ -112,23 +112,23 @@ struct ErrandScreen: View {
         List {
             if let s = account.claude {
                 if let note = errand?.note {
-                    Text(note).foregroundStyle(Theme.ochre)
+                    Text(note).foregroundStyle(Theme.deepOchre)
                 } else if let e = errand, let name = e.name {
                     Section("目标 The goal") {
                         ChineseText(text: e.goal ?? "")
-                        Text(e.goalEnglish ?? "").font(.callout).foregroundStyle(.secondary)
+                        Text(e.goalEnglish ?? "").font(.callout).foregroundStyle(Theme.soft)
                         ForEach(e.points ?? [], id: \.self) { p in
                             Label("\(p.chinese)  \(p.english)", systemImage: p.done ? "checkmark.square" : "square")
-                                .foregroundStyle(p.done ? Theme.jade : .secondary)
+                                .foregroundStyle(p.done ? Theme.deepJade : Theme.soft)
                         }
                     }
                     Section("\(e.role ?? "") \(name) · \(e.roleEnglish ?? "")") { Talk(lines: e.lines ?? [], them: name) }
                     Section {
                         if e.finished == true {
-                            Text("任务完成！\(name) thanks you: +\(e.reward ?? 0) 铜钱, and the party's spirits lift.").foregroundStyle(Theme.jade)
-                            if let unsaved = e.unsaved { Text(unsaved).foregroundStyle(Theme.cinnabar) }
+                            Text("任务完成！\(name) thanks you: +\(e.reward ?? 0) 铜钱, and the party's spirits lift.").foregroundStyle(Theme.deepJade)
+                            if let unsaved = e.unsaved { Text(unsaved).foregroundStyle(Theme.deepCinnabar) }
                         } else if e.over == true {
-                            Text("\(name) has someone else to see to. The errand is left undone; try another tomorrow.").foregroundStyle(Theme.ochre)
+                            Text("\(name) has someone else to see to. The errand is left undone; try another tomorrow.").foregroundStyle(Theme.deepOchre)
                         } else {
                             SayBox(prompt: "Say it in Chinese", busy: action.busy ? "\(name) thinks…" : nil) { await say($0, via: s) }
                         }
@@ -137,19 +137,19 @@ struct ErrandScreen: View {
                     }
                 } else if !started {
                     Section {
-                        Text("Someone in town needs an errand done. Starting it spends today's errand here.").foregroundStyle(.secondary)
+                        Text("Someone in town needs an errand done. Starting it spends today's errand here.").foregroundStyle(Theme.soft)
                         Button("Start the errand") { Task { await start(via: s) } }
                     }
                 } else if action.error == nil {
                     ProgressView()
                 }
             } else {
-                Text(ClaudeTrouble.signedOut("Errands, with a townsperson played by Claude,")).foregroundStyle(.secondary)
+                Text(ClaudeTrouble.signedOut("Errands, with a townsperson played by Claude,")).foregroundStyle(Theme.soft)
             }
-            if let trouble = action.error { Text(trouble).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("claude.trouble") }
+            if let trouble = action.error { Text(trouble).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("claude.trouble") }
         }
         .navigationTitle("任务 An errand")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
     }
 
     private func start(via s: ClaudeSession) async {
@@ -182,15 +182,15 @@ struct RumourScreen: View {
         List {
             if let s = account.claude {
                 if let note = rumour?.note {
-                    Text(note).foregroundStyle(Theme.ochre)
+                    Text(note).foregroundStyle(Theme.deepOchre)
                 } else if let r = rumour, let villagers = r.villagers {
                     Section(r.title.map { "\($0) · \(r.english ?? "")" } ?? "") {
                         ChineseText(text: r.situation ?? "")
-                        if english { Text(r.situationEnglish ?? "").font(.callout).foregroundStyle(.secondary) }
+                        if english { Text(r.situationEnglish ?? "").font(.callout).foregroundStyle(Theme.soft) }
                         Text("大家都知道 Everyone knows:").font(.caption.bold())
                         ForEach(Array((r.facts ?? []).enumerated()), id: \.offset) { i, f in
                             ChineseText(text: "· " + f, size: 17)
-                            if english, let en = r.factsEnglish, i < en.count { Text(en[i]).font(.caption).foregroundStyle(.secondary) }
+                            if english, let en = r.factsEnglish, i < en.count { Text(en[i]).font(.caption).foregroundStyle(Theme.soft) }
                         }
                     }
                     if let v = r.verdict {
@@ -202,11 +202,11 @@ struct RumourScreen: View {
                             }
                             .pickerStyle(.segmented)
                             let v = villagers[min(who, villagers.count - 1)]
-                            Text("\(v.name) \(v.role) · \(v.english)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(v.name) \(v.role) · \(v.english)").font(.caption).foregroundStyle(Theme.soft)
                             ForEach(v.talks, id: \.self) { x in
                                 Text("你：\(x.question)")
                                 ChineseText(text: "\(v.name)：\(x.answer)", size: 17)
-                                if english, let en = x.english { Text(en).font(.caption).foregroundStyle(.secondary) }
+                                if english, let en = x.english { Text(en).font(.caption).foregroundStyle(Theme.soft) }
                             }
                             if r.questionsLeft > 0 {
                                 SayBox(prompt: "问\(v.name) Ask in Chinese", busy: action.busy ? "\(v.name) thinks…" : nil) { await ask($0, via: s) }
@@ -224,12 +224,12 @@ struct RumourScreen: View {
                     ProgressView()
                 }
             } else {
-                Text(ClaudeTrouble.signedOut("Questioning villagers, played by Claude,")).foregroundStyle(.secondary)
+                Text(ClaudeTrouble.signedOut("Questioning villagers, played by Claude,")).foregroundStyle(Theme.soft)
             }
-            if let trouble = action.error { Text(trouble).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("claude.trouble") }
+            if let trouble = action.error { Text(trouble).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("claude.trouble") }
         }
         .navigationTitle("火眼金睛 Fiery Eyes")
-        .navigationBarTitleDisplayMode(.inline)
+        .townPage(town)
         .fullScreenCover(item: $fighting) { start in
             BattleView(start: start, began: { fought = true }) {
                 fighting = nil
@@ -249,27 +249,27 @@ struct RumourScreen: View {
     private func verdict(_ v: RumourState.Verdict) -> some View {
         Section {
             if v.right {
-                Text("火眼金睛！\(v.demon)'s disguise splits open: a demon! +\(v.bounty) 铜钱").foregroundStyle(Theme.jade)
+                Text("火眼金睛！\(v.demon)'s disguise splits open: a demon! +\(v.bounty) 铜钱").foregroundStyle(Theme.deepJade)
             } else {
                 Text("\(v.accused) is only a villager. In the fuss, \(v.demon) slips away: it was the demon. The party's spirits sink.")
-                    .foregroundStyle(Theme.ochre)
+                    .foregroundStyle(Theme.deepOchre)
             }
             Text("破绽 The flaw in its story").font(.caption.bold())
             ChineseText(text: v.lie, size: 17)
             ChineseText(text: v.flaw, size: 17)
-            Text(v.flawEnglish).font(.caption).foregroundStyle(.secondary)
+            Text(v.flawEnglish).font(.caption).foregroundStyle(Theme.soft)
             if let foe = v.foe {
                 if fought {
-                    Text("You fought \(foe), its true form.").foregroundStyle(.secondary)
+                    Text("You fought \(foe), its true form.").foregroundStyle(Theme.soft)
                 } else {
-                    Text("It shows its true form, \(foe) \(v.foeEnglish ?? "")!").foregroundStyle(Theme.cinnabar)
+                    Text("It shows its true form, \(foe) \(v.foeEnglish ?? "")!").foregroundStyle(Theme.deepCinnabar)
                     Button("Fight \(foe)") { fighting = .unmasked(town) }
                         .accessibilityIdentifier("rumour.fight")
                 }
             } else if v.core {
-                Text("It flees unmasked, dropping a demon core (妖丹).").foregroundStyle(Theme.jade)
+                Text("It flees unmasked, dropping a demon core (妖丹).").foregroundStyle(Theme.deepJade)
             }
-            if let unsaved = v.unsaved { Text(unsaved).foregroundStyle(Theme.cinnabar) }
+            if let unsaved = v.unsaved { Text(unsaved).foregroundStyle(Theme.deepCinnabar) }
         }
     }
 
