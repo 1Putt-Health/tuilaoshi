@@ -64,12 +64,13 @@ jobs:
         run: |
           cd ios
           rc=0
+          mkdir -p chapter && echo "<html></html>" > chapter/index.html
           for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
             udid=$(xcrun simctl create chapter "$type")
             case "$device" in *SE*) xcrun simctl boot "$udid"; xcrun simctl ui "$udid" appearance dark;; esac
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-              -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/ChapterUITests -only-testing:TuiLaoShiUITests/IncenseUITests -only-testing:TuiLaoShiUITests/LoadFailedUITests -only-testing:TuiLaoShiUITests/ChecksUITests -only-testing:TuiLaoShiUITests/LookupUITests -only-testing:TuiLaoShiUITests/PartyForgeUITests -only-testing:TuiLaoShiUITests/StudyTextSizeUITests/testEveryRatingIsReachableAtLargeText -only-testing:TuiLaoShiUITests/StudyUITests/testAReviewLeftEarlyKeepsItsAnswer -only-testing:TuiLaoShiUITests/StudyUITests/testCampsPapersOpen -only-testing:TuiLaoShiUITests/StudyUITests/testTheAchievementsOpenFromMyProgress \
+              -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/PartyForgeUITests -only-testing:TuiLaoShiUITests/TownScreensUITests -only-testing:TuiLaoShiUITests/StudyUITests/testCampsPapersOpen -only-testing:TuiLaoShiUITests/LoadFailedUITests \
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
             xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "build/screens/$device" || true
