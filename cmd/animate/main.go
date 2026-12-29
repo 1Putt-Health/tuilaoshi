@@ -17,7 +17,7 @@
 //
 // HIGGSFIELD_API_ID and HIGGSFIELD_API_KEY come from ~/.config/tuilaoshi/env
 // (or the file it names in TUILAOSHI_ART_ENV). The Blob token is pulled at
-// run time with `vercel env pull` from the linked web/ project into a
+// run time with `vercel env pull` from the linked apps/web/ project into a
 // temporary file that is deleted at once. No key is ever printed.
 package main
 
@@ -212,7 +212,7 @@ func main() {
 	jobs := flag.Int("jobs", 6, "clips at a time")
 	seconds := flag.Int("duration", 10, "clip length in seconds")
 	model := flag.String("model", "bytedance/seedance-2.5/image-to-video", "Higgsfield model path")
-	vercelDir := flag.String("vercel-dir", "", "the Vercel-linked folder holding the Blob token (default: web/ of the main checkout)")
+	vercelDir := flag.String("vercel-dir", "", "the Vercel-linked folder holding the Blob token (default: apps/web/ of the main checkout)")
 	flag.Parse()
 
 	var names []string
@@ -290,14 +290,14 @@ func higgsfieldAuth(home string) (string, error) {
 	return "", fmt.Errorf("no HIGGSFIELD_API_ID and HIGGSFIELD_API_KEY in %s", strings.Join(files, " or "))
 }
 
-// defaultVercelDir is web/ in the main checkout (worktrees have no
-// .vercel link of their own), else web/ here.
+// defaultVercelDir is apps/web/ in the main checkout (worktrees have no
+// .vercel link of their own), else apps/web/ here.
 func defaultVercelDir() string {
 	out, err := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
 	if err == nil {
-		return filepath.Join(filepath.Dir(strings.TrimSpace(string(out))), "web")
+		return filepath.Join(filepath.Dir(strings.TrimSpace(string(out))), "apps", "web")
 	}
-	return "web"
+	return filepath.Join("apps", "web")
 }
 
 func nonce() string {

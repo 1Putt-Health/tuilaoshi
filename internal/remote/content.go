@@ -17,11 +17,11 @@ import (
 
 // Course content: the files of wiki/private/courses, by their path there
 // (the course's folder first), kept on the server for allow-listed
-// accounts only (web/app/api/content). The Mac publishes them; the phone
+// accounts only (apps/web/app/api/content). The Mac publishes them; the phone
 // downloads them into its own container.
 
 // contentExts are the kinds of file the server takes, as in
-// web/lib/content.ts.
+// apps/web/lib/content.ts.
 var contentExts = map[string]bool{
 	".md": true, ".srt": true, ".vtt": true, ".txt": true, ".yaml": true, ".json": true,
 	".mp3": true, ".m4a": true, ".aac": true, ".wav": true, ".ogg": true,

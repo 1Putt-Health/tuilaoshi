@@ -15,7 +15,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/packages/ssestream"
 )
 
-// Through the game's server (web/, POST /api/claude) a signed-in device
+// Through the game's server (apps/web/, POST /api/claude) a signed-in device
 // reaches Claude with its session token instead of an API key. The SDK is
 // pointed at the server and a middleware turns each Messages call into the
 // server's request: the path becomes /api/claude, the body keeps only

@@ -2,7 +2,7 @@
 
 The answers for App Store Connect's App Privacy section, worked out from the
 code: the iPhone app (ios/App), its Go engine (mobile/, internal/remote) and
-the server (web/). They match ios/App/PrivacyInfo.xcprivacy. Clint confirms
+the server (apps/web/). They match ios/App/PrivacyInfo.xcprivacy. Clint confirms
 them before submitting.
 
 ## What reaches the server, and when

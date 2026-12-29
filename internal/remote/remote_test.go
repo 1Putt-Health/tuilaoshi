@@ -17,7 +17,7 @@ import (
 	"github.com/therealsiege/tuilaoshi/internal/wiki"
 )
 
-// fakeServer keeps exports per device the way web/app/api/sync does, for
+// fakeServer keeps exports per device the way apps/web/app/api/sync does, for
 // tokens of the form "token-<device>".
 type fakeServer struct {
 	mu      sync.Mutex
@@ -222,7 +222,7 @@ func TestOnlyExportFilesTravel(t *testing.T) {
 	}
 }
 
-// deleteServer answers DELETE /api/account the way web/app/api/account
+// deleteServer answers DELETE /api/account the way apps/web/app/api/account
 // does: 204 once, then 401 for the token that went with the account.
 type deleteServer struct {
 	mu      sync.Mutex

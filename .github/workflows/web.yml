@@ -1,12 +1,11 @@
 name: Web
 
-# The website (apps/site) and the server (web/), when a change touches them.
+# The website (apps/site) and the server (apps/web/), when a change touches them.
 on:
   push:
     branches: [master]
     paths: &paths
       - "apps/**"
-      - "web/**"
       - "package.json"
       - "package-lock.json"
       - "turbo.json"

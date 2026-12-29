@@ -3,7 +3,7 @@
 The notes to paste into App Store Connect (App Review Information, Notes).
 Sign-in is open to any Apple Account and only Claude and the course download
 are for invited ones, because a reviewer's account can't be known beforehand.
-The server (web/README.md, "Deploy") has to be running before submitting.
+The server (apps/web/README.md, "Deploy") has to be running before submitting.
 
 ## Notes for the reviewer (paste into App Store Connect)
 

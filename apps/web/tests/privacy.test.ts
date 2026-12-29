@@ -6,7 +6,7 @@ const served = readFileSync(new URL("../content/privacy-policy.md", import.meta.
 
 describe("the privacy policy page", () => {
   it("serves the same text as the App Store copy", () => {
-    const store = readFileSync(new URL("../../ios/AppStore/privacy-policy.md", import.meta.url), "utf8");
+    const store = readFileSync(new URL("../../../ios/AppStore/privacy-policy.md", import.meta.url), "utf8");
     expect(served).toBe(store);
   });
 
