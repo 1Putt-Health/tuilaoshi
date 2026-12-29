@@ -1,4 +1,4 @@
-// Package remote talks to the game's server (web/): signing in, pairing a
+// Package remote talks to the game's server (apps/web/): signing in, pairing a
 // device, and syncing progress. Sync carries each device's exported
 // progress (wiki.Store.Export) up and every other device's down; the merge
 // itself is the store's own (wiki.Store.Sync), run here on this device.
@@ -244,7 +244,7 @@ func (c Client) Sync(ctx context.Context, store *wiki.Store, device string) erro
 		if err := c.call(ctx, "GET", "/api/sync/"+device, nil, &own); err != nil {
 			return err // uploading now would lose it
 		}
-		// No device's name may hold a "+" (web/lib/config.ts).
+		// No device's name may hold a "+" (apps/web/lib/config.ts).
 		if err := own.write(root, earlier); err != nil {
 			return err
 		}

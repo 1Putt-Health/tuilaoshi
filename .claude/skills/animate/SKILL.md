@@ -25,7 +25,7 @@ tested only against a fake server (`go test ./cmd/animate`); watch the first rea
   move the old one aside (`command mv` it to `NAME-seedance10.old.mp4`), never delete it unasked.
 - Shrinks each still to a 1920 px JPEG and uploads it to the public Vercel Blob store
   (tuilaoshi-media) as `cut-<random>/NAME.jpg`. The `BLOB_READ_WRITE_TOKEN` is pulled at
-  run time with `vercel env pull` from the linked `web/` of the main checkout (or
+  run time with `vercel env pull` from the linked `apps/web/` of the main checkout (or
   `-vercel-dir DIR`) into a temporary file that is deleted at once; it is never printed.
 - Asks `bytedance/seedance-2.5/image-to-video` for `-duration 10` seconds with the
   prompt = the `Scene:` line of `NAME.txt` + a style suffix keeping the clean cel-shaded

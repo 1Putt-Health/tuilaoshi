@@ -28,7 +28,7 @@ func syncName() string {
 	return strings.TrimSuffix(strings.Split(name, ".")[0], ".local")
 }
 
-// ServerEnv names the game's server (web/), for pairing; DefaultServer is
+// ServerEnv names the game's server (apps/web/), for pairing; DefaultServer is
 // the deployed one.
 const (
 	ServerEnv     = "TUILAOSHI_SERVER"

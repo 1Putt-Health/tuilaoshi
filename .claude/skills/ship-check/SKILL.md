@@ -14,7 +14,7 @@ want less output, redirect to a file and check `$?`.
 | anything Go (cmd, internal, mobile) | `make check && make lint` |
 | mobile/ or internal/ used by mobile | + `make ios-core` |
 | ios/ or mobile/ | + push, then `gh pr checks`: CI builds Debug and Release and runs the unit tests and Chapter 1 UI tests |
-| web/ or apps/ | + `npm ci && npx turbo run lint typecheck test build` (at the repo root) |
+| apps/ | + `npm ci && npx turbo run lint typecheck test build` (at the repo root) |
 | internal/ui goldens | + read the golden diff (`golden` skill) |
 
 `make check` is what CI runs: gofmt, `scripts/check-file-length.sh` (500-line

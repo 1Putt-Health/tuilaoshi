@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-// fakeContent keeps content the way web/app/api/content does: only
+// fakeContent keeps content the way apps/web/app/api/content does: only
 // "token-ok" is allow-listed, uploads carry their hash.
 type fakeContent struct {
 	mu      sync.Mutex

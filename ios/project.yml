@@ -37,7 +37,7 @@ targets:
         # Only HTTPS to the game's server (Go's standard crypto/tls) plus
         # Apple's Keychain and Sign in with Apple: exempt, no documentation.
         ITSAppUsesNonExemptEncryption: false
-        # The game's server (web/, Vercel project 1putt/tuilaoshi).
+        # The game's server (apps/web/, Vercel project 1putt/tuilaoshi).
         TLSServer: https://tuilaoshi.vercel.app
         UILaunchScreen: {}
         # Exports show in the Files app.

@@ -1,6 +1,6 @@
 # tuilaoshi.app
 
-The game's website: the home page, `/support` and `/privacy` (the App Store asks for the last two). A static Next.js app with no database, no cookies and no analytics. The game's server is a separate app, in [`web/`](../../web/README.md).
+The game's website: the home page, `/support` and `/privacy` (the App Store asks for the last two). A static Next.js app with no database, no cookies and no analytics. The game's server is a separate app, in [`apps/web`](../web/README.md).
 
 ```bash
 npm ci                                  # once, at the repo root
