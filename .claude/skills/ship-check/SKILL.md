@@ -14,7 +14,7 @@ want less output, redirect to a file and check `$?`.
 | anything Go (cmd, internal, mobile) | `make check && make lint` |
 | mobile/ or internal/ used by mobile | + `make ios-core` |
 | ios/ or mobile/ | + push, then `gh pr checks`: CI builds Debug and Release and runs the unit tests and Chapter 1 UI tests |
-| web/ | + `cd web && npm ci && npm test && npm run lint && npm run build` |
+| web/ or apps/ | + `npm ci && npx turbo run lint typecheck test build` (at the repo root) |
 | internal/ui goldens | + read the golden diff (`golden` skill) |
 
 `make check` is what CI runs: gofmt, `scripts/check-file-length.sh` (500-line
@@ -39,10 +39,10 @@ iOS: no `xcodebuild test`, `scripts/sim-test.sh` or simulator on the MacBook
 Commit on the Go checks, push, and let CI test it; its screenshots are the
 run's artifacts.
 
-Web too (in a subshell so the cwd comes back):
+Web too:
 
 ```bash
-make check && make lint && (cd web && npm ci && npm test && npm run lint && npm run build) && git commit ...
+make check && make lint && npm ci && npx turbo run lint typecheck test build && git commit ...
 ```
 
 Never `make ios` (sound, shared simulator). Never `--no-verify`.

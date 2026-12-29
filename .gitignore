@@ -12,6 +12,14 @@ cmd/mandarin/mandarin
 # Environment
 .env
 
+# The web workspace (package.json, turbo.json)
+node_modules/
+.turbo/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+
 # Generated images
 wiki/images/
 
