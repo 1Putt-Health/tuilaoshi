@@ -60,6 +60,6 @@ To run the store tests against Postgres as well, give them a throwaway database 
 1. Create a Vercel project from this repository with Root Directory `apps/web` (it is 1putt/tuilaoshi, and must keep the address tuilaoshi.vercel.app, which the app has built in), and add a Neon Postgres database. It sets `DATABASE_URL`; use the pooled URL.
 2. Set the variables in `.env.example` in the project's environment settings. `SESSION_SECRET` should be 32+ random characters, for example from `openssl rand -base64 48`.
 3. Migrations run on every Vercel build (`vercel-build`), so the database is ready when the server is; they are safe to repeat. To run them by hand: `DATABASE_URL=... npm run migrate`.
-4. A push to master deploys it.
+4. A push to master deploys it. Other branches get no preview deployment (`vercel.json`), since the variables are set for Production only.
 
 Vercel caps request bodies at 4.5 MB, so `SYNC_MAX_BYTES` defaults to 4,000,000.

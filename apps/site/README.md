@@ -16,6 +16,6 @@ npx turbo run lint typecheck test build --filter=tuilaoshi-site
 
 ## Going live (Vercel and Cloudflare)
 
-1. In Vercel, add a **new** project from this repository with Root Directory `apps/site`. Leave the server's project (1putt/tuilaoshi) as it is. No environment variables are needed.
+1. In Vercel, add a **new** project from this repository with Root Directory `apps/site`. Leave the server's project (1putt/tuilaoshi) as it is. No environment variables are needed. Only master deploys (`vercel.json`).
 2. In that project's Domains settings, add `tuilaoshi.app` and `www.tuilaoshi.app`, then add the DNS records Vercel shows to the domain's zone in Cloudflare, with the proxy off (DNS only).
 3. In Cloudflare, under Email Routing, forward `support@tuilaoshi.app` to a mailbox someone reads, and send it a test.
