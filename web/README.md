@@ -33,10 +33,16 @@ Errors are `{error}` with the status code. Tokens last a year.
 
 **Claude stream.** Each Anthropic stream event is passed through as `event: <type>` / `data: <json>`. A failure partway through ends the stream with an `error` event. The `X-Claude-Calls-Left` header counts what's left today. When the cap is reached the route answers 429 with `Retry-After`.
 
+## Workspace
+
+This folder and the website (`apps/site`, tuilaoshi.app) are npm workspaces run by Turborepo from the repo root; `npm ci` there installs both. To add or change a package, use npm 11 (`npx npm@11 install ... -w web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
+
+`web/package-lock.json` is here only for a deploy made from this folder alone. If you change this app's packages, make it again from a copy of `package.json` outside the repo. It can go once the Vercel project builds from the whole repository.
+
 ## Run
 
 ```bash
-npm install
+npm ci            # at the repo root
 cp .env.example .env.local   # fill in values; leave DATABASE_URL empty for an in-memory store
 npm run dev
 ```
