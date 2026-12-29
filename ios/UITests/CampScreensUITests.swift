@@ -11,12 +11,14 @@ final class CampScreensUITests: XCTestCase {
         for id in ["door.road", "door.study", "door.read", "door.towns", "door.talk"] {
             XCTAssertTrue(app.buttons[id].isHittable, "\(id) should be in reach without scrolling")
         }
+        let game = app.buttons["camp.chapter"] // only in a build that carries the 3D game
+        if game.exists { XCTAssertTrue(game.isHittable, "the 3D game should be in reach without scrolling") }
         sleep(2) // the painting fades in
         save(app, "camp-stage-20")
         let foot = app.buttons["door.road"]
         for (n, id) in ["door.forge", "door.lookup", "door.mock", "paper.web"].enumerated() {
             let row = app.buttons[id]
-            for _ in 0..<12 where !row.isHittable || row.frame.maxY > foot.frame.minY { app.swipeUp(velocity: .slow) }
+            for _ in 0..<20 where !row.isHittable || row.frame.maxY > foot.frame.minY { drag(app) }
             XCTAssertTrue(row.isHittable, "\(id) should scroll into reach")
             save(app, "camp-page-\(n + 1)")
         }
@@ -60,6 +62,14 @@ final class CampScreensUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 60))
         return app
+    }
+
+    /// A short drag that doesn't fling: a swipe carries a small phone past a row.
+    private func drag(_ app: XCUIApplication) {
+        let page = app.scrollViews.firstMatch
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
+                   withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     private func save(_ app: XCUIApplication, _ name: String) {

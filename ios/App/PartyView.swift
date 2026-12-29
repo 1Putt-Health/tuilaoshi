@@ -5,7 +5,7 @@ struct PartyDoors: View {
     var body: some View {
         VStack(spacing: 0) {
             row("师徒情谊 Bonds", "Talk with the disciples, duel in idioms, read the scenes bonds open",
-                symbol: "person.3", id: "door.party") { PartyView() }
+                symbol: "person.2", id: "door.party") { PartyView() }
             row("字炉 Character forge", "Build the characters you're learning from their parts",
                 symbol: "flame", id: "door.forge") { ForgeView() }
         }

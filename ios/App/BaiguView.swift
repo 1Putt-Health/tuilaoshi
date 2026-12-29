@@ -274,7 +274,7 @@ struct CampFightsPanel: View {
                         .opacity(f.awake ? 1 : 0.6).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(label) \(f.name) \(f.english)").font(.headline)
+                    Text(f.name == label ? "\(label) \(f.english)" : "\(label) \(f.name) \(f.english)").font(.headline)
                     Text(f.says + (f.first == true ? " Its first win pays an ingot." : "")).font(.caption).foregroundStyle(Theme.soft)
                 }
                 .multilineTextAlignment(.leading)

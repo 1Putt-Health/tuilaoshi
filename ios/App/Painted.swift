@@ -123,16 +123,18 @@ struct MistRow: View {
     var status: String?
     var done = false
     var leads = false // to a screen of its own
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                if let symbol { Image(systemName: symbol).foregroundStyle(Theme.deepJade).frame(minWidth: 28).accessibilityHidden(true) }
+                if let symbol, !typeSize.isAccessibilitySize { Image(systemName: symbol).foregroundStyle(Theme.deepJade).frame(minWidth: 28).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     Text(detail).font(.caption).foregroundStyle(Theme.soft)
                 }
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true) // or a long page cuts a line short
                 Spacer(minLength: 8)
                 if let status { Text(status).font(.caption.weight(.semibold)).foregroundStyle(done ? Theme.deepJade : Theme.deepOchre) }
                 if leads { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.soft).accessibilityHidden(true) }

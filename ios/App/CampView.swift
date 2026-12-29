@@ -230,10 +230,11 @@ struct CampView: View {
 private struct CampTile: View {
     let chinese: String
     let english: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(chinese).font(Theme.heading(20))
+            Text(chinese).font(typeSize.isAccessibilitySize ? .title3.bold() : Theme.heading(20))
             Text(english).font(.caption.weight(.semibold))
             Text(" ").font(.caption)
         }
@@ -361,6 +362,7 @@ private struct TodayPanel: View {
                 Text(title).font(.subheadline)
                 Text(detail).font(.caption).foregroundStyle(Theme.soft)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -411,11 +413,12 @@ private func count(_ n: Int, _ noun: String) -> String {
 /// The stage being worked on, large on the mist.
 private struct StageBlock: View {
     let stage: Camp.Stage
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("第\(stage.number)难 · \(stage.region)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.deepCinnabar)
-            Text(stage.name).font(Theme.heading(32)).accessibilityAddTraits(.isHeader)
+            Text(stage.name).font(typeSize.isAccessibilitySize ? .title.bold() : Theme.heading(32)).accessibilityAddTraits(.isHeader)
             Text(stage.english).font(.callout)
             Text("Facing \(stage.demon) \(stage.demonEnglish) at \(stage.location)")
                 .font(.footnote).foregroundStyle(Theme.soft)
