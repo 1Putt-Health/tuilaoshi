@@ -67,9 +67,8 @@ jobs:
           for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
             udid=$(xcrun simctl create chapter "$type")
-            case "$device" in *SE*) xcrun simctl boot "$udid"; xcrun simctl ui "$udid" appearance dark;; esac
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-              -destination "id=$udid" -only-testing:TuiLaoShiUITests/PartyScreensUITests -only-testing:TuiLaoShiUITests/PartyForgeUITests/testTheBondsShowTheirRanksAndClosedScenes \
+              -destination "id=$udid" -only-testing:TuiLaoShiUITests/ChapterUITests \
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
             xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "build/screens/$device" || true
@@ -81,7 +80,7 @@ jobs:
         if: matrix.configuration == 'Debug' && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: party-screens
+          name: chapter-1-screens
           path: ios/build/screens
           if-no-files-found: ignore
           retention-days: 14
