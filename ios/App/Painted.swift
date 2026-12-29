@@ -60,6 +60,21 @@ extension View {
             .toolbarColorScheme(.light, for: .navigationBar)
     }
 
+    /// A scrolling page's words on mist that begins `gap` below its top and
+    /// hides the painting as it scrolls up, melting into it over `fade`.
+    func onMist(gap: CGFloat, fade: CGFloat = 48) -> some View {
+        padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                VStack(spacing: 0) {
+                    Theme.fade.frame(height: fade).allowsHitTesting(false) // what lies on the painting can be tapped
+                    Theme.mist
+                }
+                .padding(.top, -fade)
+            }
+            .padding(.top, gap)
+    }
+
     /// What scrolls fades out below the clear bar, and never runs under its title.
     func fadesBelowBar() -> some View {
         VStack(spacing: 0) {
@@ -72,6 +87,66 @@ extension View {
                 Color.black.ignoresSafeArea(edges: .bottom)
             }
         }
+    }
+}
+
+/// A row on a page of mist: what it is, a line on it, and at the end how it
+/// stands.
+struct MistRow: View {
+    let title: String
+    let detail: String
+    var symbol: String?
+    var status: String?
+    var done = false
+    var leads = false // to a screen of its own
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                if let symbol { Image(systemName: symbol).foregroundStyle(Theme.deepJade).frame(minWidth: 28).accessibilityHidden(true) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(detail).font(.caption).foregroundStyle(Theme.soft)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                if let status { Text(status).font(.caption.weight(.semibold)).foregroundStyle(done ? Theme.deepJade : Theme.deepOchre) }
+                if leads { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.soft).accessibilityHidden(true) }
+            }
+            .padding(.vertical, 10)
+            .frame(minHeight: 52)
+            Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1).accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+    }
+}
+
+/// A row that can be tapped. Closed, it reads as clearly as the others:
+/// its symbol says why.
+struct RowButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// Something to do, on a tile at the foot of a page: its name, and what it
+/// costs if it does.
+struct MistTile: View {
+    let chinese: String
+    let english: String
+    var price: String?
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(chinese).font(Theme.heading(20))
+            Text(english).font(.caption.weight(.semibold))
+            if let price { Text(price).font(.caption).foregroundStyle(Theme.soft) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.horizontal, 6).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Theme.tile, in: .rect(cornerRadius: 14))
+        .contentShape(.rect(cornerRadius: 14))
     }
 }
 

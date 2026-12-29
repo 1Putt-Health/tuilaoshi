@@ -48,6 +48,10 @@ func TestThePartyAndItsScenesOnThePhone(t *testing.T) {
 		t.Errorf("Wukong before he joins: %+v", fresh)
 	}
 
+	if fresh.AbilityDesc != "Once per battle, strikes out two wrong answers" || fresh.Upgrade != "A second reveal each battle" {
+		t.Errorf("the phone has no keys to press: %q, %q", fresh.AbilityDesc, fresh.Upgrade)
+	}
+
 	c := partyCore(t, 20)
 	if _, err := c.BondScene("孙悟空", 0); err == nil || !strings.Contains(err.Error(), "同行") {
 		t.Errorf("a closed scene: %v", err)
