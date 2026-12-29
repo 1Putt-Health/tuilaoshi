@@ -9,15 +9,15 @@ fits. Clint confirms the age rating and the categories.
 
 ## Subtitle (30 at most)
 
-Learn Mandarin through stories
+Learn Mandarin in a story game
 
 ## Promotional text (170 at most)
 
-Learn Mandarin by playing a story. The first is Journey to the West: be the Monkey King, from the stone egg to the river of sand, and hear, write and use each word.
+A video game that teaches Mandarin. The first story is Journey to the West: run, fight and call down a cloud as the Monkey King, using words you hear and write by hand.
 
 ## Description (4,000 at most)
 
-TuiLaoShi (推老师, "the push teacher") teaches Mandarin by putting you inside a story. The first is Journey to the West (西游记): play it as the Monkey King in a painted 3D world, then study what you met at camp.
+TuiLaoShi (推老师, "the push teacher") is a video game that teaches Mandarin. You play a story, and the words are how you get through it. The first story is Journey to the West (西游记): run, explore and fight as the Monkey King in a painted 3D world, then study what you met at camp.
 
 The first story: eight chapters to play
 - From the Monkey King's birth and the Dragon King's treasure to the havoc in heaven, the white horse, Pigsy and the river of sand.
