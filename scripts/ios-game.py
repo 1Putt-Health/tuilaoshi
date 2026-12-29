@@ -111,6 +111,12 @@ def main():
     t = swap(t, 'The road goes on. The next chapters are still being painted.', 'The road goes on to the west.', 'index.html')
     shell.write_text(t, encoding='utf8')
 
+    # The top bar already keeps clear of the notch. Its book and sound buttons
+    # did so again, which put them under the map button on an upright iPhone.
+    for f in out.glob('s/look.*.css'):
+        t = swap(f.read_text(encoding='utf8'), 'top:max(8px,env(safe-area-inset-top))', 'top:8px', f.name)
+        f.write_text(t, encoding='utf8')
+
     addons = three(out)
     (out / MARK).write_text(json.dumps({'chapters': len(pages), 'three': THREE}) + '\n')
 

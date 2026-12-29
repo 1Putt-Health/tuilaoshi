@@ -36,6 +36,8 @@ extension Engine {
             content = .failed("Signed out: sign in (Settings) to download the course")
             return
         }
+        // The server refuses the course to an account it said isn't invited.
+        if UserDefaults.standard.object(forKey: Account.invitedKey) as? Bool == false { return }
         if case .downloading = content { return }
         content = .downloading(done: 0, total: 0)
         let listener = ContentListener { done, total in
@@ -78,7 +80,7 @@ extension Engine {
     var contentLine: String {
         let reading = hasDownloadedContent ? " Reading the downloaded course." : ""
         switch content {
-        case .idle: return hasDownloadedContent ? "Reading the downloaded course." : "No course on this iPhone yet: Download the course."
+        case .idle: return hasDownloadedContent ? "Reading the downloaded course." : "No course on this device yet: Download the course."
         case .downloading(let done, let total):
             return total == 0 ? "Checking the server for course updates…" : "Downloading the course: \(done) of \(total) files…"
         case .upToDate(let at, let fetched):
@@ -91,17 +93,21 @@ extension Engine {
     }
 }
 
-/// The course download's state, with a bar while it runs.
+/// The course download's state, with a bar while it runs: nothing for an
+/// account the course isn't offered to, unless it is here already.
 struct ContentStatus: View {
     @Environment(Engine.self) private var engine
+    @Environment(Account.self) private var account
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if case .downloading(let done, let total) = engine.content, total > 0 {
-                ProgressView(value: Double(done), total: Double(total))
+        if account.courseOffered || engine.hasDownloadedContent {
+            VStack(alignment: .leading, spacing: 4) {
+                if case .downloading(let done, let total) = engine.content, total > 0 {
+                    ProgressView(value: Double(done), total: Double(total))
+                }
+                Text(engine.contentLine).font(.footnote).foregroundStyle(.secondary)
             }
-            Text(engine.contentLine).font(.footnote).foregroundStyle(.secondary)
+            .accessibilityIdentifier("content-status")
         }
-        .accessibilityIdentifier("content-status")
     }
 }

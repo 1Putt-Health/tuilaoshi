@@ -381,7 +381,7 @@ private struct ProgressSection: View {
                     Task {
                         do {
                             let dir = try await engine.export()
-                            exported = "Exported to Files › On My iPhone › 推老师 › \(dir.lastPathComponent)"
+                            exported = "Exported to Files › On My \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone") › 推老师 › \(dir.lastPathComponent)"
                         } catch {
                             exported = "Couldn't export: \(error.localizedDescription)"
                         }
