@@ -68,7 +68,7 @@ struct BondTalkView: View {
                     }
                     .onChange(of: talk.lines.count) { proxy.scrollTo(talk.lines.count - 1, anchor: .bottom) }
                 }
-                if let note = talk.note { Text(note).font(.footnote).foregroundStyle(Theme.deepOchre).padding(.horizontal).accessibilityIdentifier("talk.note") }
+                if let note = talk.note { Text(note).font(.footnote).foregroundStyle(Theme.deepOchre).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.top, 6).accessibilityIdentifier("talk.note") }
                 if let trouble { Text(trouble).font(.footnote).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("talk.failed").padding(.horizontal) }
                 composer
             }

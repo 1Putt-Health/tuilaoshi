@@ -191,7 +191,6 @@ struct PartyView: View {
                 VStack(alignment: .leading, spacing: 6) { name(m); rank(m) }
             }
             (Text(m.ability).font(.callout.weight(.semibold)) + Text(" \(m.abilityDesc)").font(.callout))
-                .fixedSize(horizontal: false, vertical: true) // or it is cut to a line
             if !m.joined {
                 Text("\(m.name) joins the pilgrimage at tribulation \(m.stage).").font(.footnote).foregroundStyle(Theme.deepOchre)
             }
@@ -205,6 +204,7 @@ struct PartyView: View {
                 .font(.footnote).foregroundStyle(m.upgraded == true ? Theme.deepJade : Theme.soft)
             if m.joined, let why = m.refusal { Text(why).font(.footnote).foregroundStyle(Theme.deepOchre) }
         }
+        .fixedSize(horizontal: false, vertical: true) // or its lines are cut short instead of wrapping
     }
 
     @ViewBuilder private func name(_ m: Party.Member) -> some View {
@@ -356,9 +356,10 @@ struct BondGlossedLine: View {
     @State private var tapped: Reading.Token?
 
     var body: some View {
+        let pieces = Punctuation.split(tokens)
         VStack(alignment: .leading, spacing: 4) {
             FlowLayout(spacing: 2, lineSpacing: 6) {
-                ForEach(Array(tokens.enumerated()), id: \.offset) { _, tok in
+                ForEach(Array(pieces.enumerated()), id: \.offset) { n, tok in
                     VStack(spacing: 0) {
                         if pinyin {
                             Group { if let p = tok.pinyin { Pinyin.coloured(p, onMist: true) } else { Text(" ") } }.font(.caption2)
@@ -367,6 +368,7 @@ struct BondGlossedLine: View {
                             .background(tapped == tok ? Theme.ochre.opacity(0.35) : .clear, in: .rect(cornerRadius: 4))
                     }
                     .onTapGesture { if tok.english != nil { tapped = tapped == tok ? nil : tok } }
+                    .layoutValue(key: StaysWithPrevious.self, value: n > 0 && Punctuation.joins(pieces[n - 1].text, tok.text))
                 }
             }
             .accessibilityElement(children: .ignore)

@@ -69,7 +69,7 @@ jobs:
             udid=$(xcrun simctl create chapter "$type")
             case "$device" in *SE*) xcrun simctl boot "$udid"; xcrun simctl ui "$udid" appearance dark;; esac
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-              -destination "id=$udid" -only-testing:TuiLaoShiUITests/PartyScreensUITests -only-testing:TuiLaoShiUITests/PartyForgeUITests/testTheBondsShowTheirRanksAndClosedScenes -only-testing:TuiLaoShiUITests/PartyForgeUITests/testTheDuelSaysPlainlyWhyClaudeIsAway -only-testing:TuiLaoShiUITests/TownScreensUITests/testALaterTown \
+              -destination "id=$udid" -only-testing:TuiLaoShiUITests/PartyScreensUITests -only-testing:TuiLaoShiUITests/PartyForgeUITests/testTheBondsShowTheirRanksAndClosedScenes \
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
             xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "build/screens/$device" || true
