@@ -3,7 +3,7 @@ import SwiftUI
 /// Camp: today's numbers, the stage being worked on, the party, and the
 /// doors to every other part of the game.
 struct CampView: View {
-    /// Opens the playable chapter; nil when this build carries none.
+    /// Opens the 3D game; nil when this build carries none.
     var playChapter: (() -> Void)?
     @Environment(Engine.self) private var engine
     @State private var today: Today?
@@ -299,8 +299,8 @@ private struct PlayChapter: View {
         Button(action: play) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("猴王出世").font(Theme.heading(24))
-                    Text("Play The Monkey King is born").font(.subheadline)
+                    Text("西游记").font(Theme.heading(24))
+                    Text("Play Journey to the West").font(.subheadline)
                 }
                 Spacer()
                 Image(systemName: "play.circle.fill").font(.largeTitle)

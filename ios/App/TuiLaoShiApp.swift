@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The app's entry point: it opens the journey from the bundled wiki and
-/// starts in the playable chapter when the build carries one, else at camp,
+/// starts in the 3D game when the build carries one, else at camp,
 /// the hub every other screen is reached from.
 @main
 struct TuiLaoShiApp: App {

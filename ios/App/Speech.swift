@@ -367,6 +367,7 @@ struct SettingsView: View {
                 }
                 AccountSection()
                 Section { Text("Settings travel with your progress, so the Mac game uses them too.").font(.footnote).foregroundStyle(.secondary) }
+                Section { NavigationLink("Licences") { LicencesView() }.accessibilityIdentifier("settings.licences") }
             } else if let error = keeper.error {
                 Text(error).foregroundStyle(Theme.cinnabar)
             } else {
