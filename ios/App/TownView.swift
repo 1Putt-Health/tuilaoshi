@@ -257,7 +257,7 @@ struct TownView: View {
     }
 
     private func link<Screen: View>(_ title: String, _ detail: String, _ symbol: String, id: String, @ViewBuilder _ screen: @escaping () -> Screen) -> some View {
-        NavigationLink(destination: screen) { TownRow(title: title, detail: detail, symbol: symbol, leads: true) }
+        NavigationLink(destination: screen) { MistRow(title: title, detail: detail, symbol: symbol, leads: true) }
             .buttonStyle(.plain)
             .accessibilityIdentifier(id)
     }
@@ -266,7 +266,7 @@ struct TownView: View {
         section("告示栏 Notice board") {
             ForEach(t.quests) { q in
                 NavigationLink { QuestScreen(town: id, quest: q.id) } label: {
-                    TownRow(title: q.title, detail: "\(q.giver) · \(q.giverEnglish)", status: status(q), done: q.status == "done", leads: true)
+                    MistRow(title: q.title, detail: "\(q.giver) · \(q.giverEnglish)", status: status(q), done: q.status == "done", leads: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("quest.\(q.id)")
@@ -306,25 +306,25 @@ struct TownView: View {
     }
 
     private func rest(_ t: TownState) -> some View {
-        Button { perform("rest") } label: { TownTile(chinese: "客栈", english: "Rest", price: "\(t.prices.inn) 铜钱") }
+        Button { perform("rest") } label: { MistTile(chinese: "客栈", english: "Rest", price: "\(t.prices.inn) 铜钱") }
             .accessibilityLabel("客栈 Rest at the inn. Heals you and the party, \(t.prices.inn) 铜钱")
             .accessibilityIdentifier("town.rest")
     }
 
     private func food(_ t: TownState) -> some View {
-        NavigationLink { BuyScreen(town: id, sandals: false) } label: { TownTile(chinese: "斋饭", english: "Food", price: "\(t.prices.food) 铜钱") }
+        NavigationLink { BuyScreen(town: id, sandals: false) } label: { MistTile(chinese: "斋饭", english: "Food", price: "\(t.prices.food) 铜钱") }
             .accessibilityLabel("买斋饭 Buy food. \(t.prices.foodBundle) 斋饭 for \(t.prices.food) 铜钱, said with the right measure word")
             .accessibilityIdentifier("town.buy")
     }
 
     private func sandals(_ t: TownState) -> some View {
-        NavigationLink { BuyScreen(town: id, sandals: true) } label: { TownTile(chinese: "草鞋", english: "Sandals", price: "\(t.prices.sandals) 铜钱") }
+        NavigationLink { BuyScreen(town: id, sandals: true) } label: { MistTile(chinese: "草鞋", english: "Sandals", price: "\(t.prices.sandals) 铜钱") }
             .accessibilityLabel("买草鞋 Straw sandals. \(t.prices.sandals) 铜钱 a pair, for the whole party")
             .accessibilityIdentifier("town.sandals")
     }
 
     private func trade(_ t: TownState) -> some View {
-        Button { perform("trade") } label: { TownTile(chinese: "换", english: "Trade", price: "+\(t.prices.barter) 斋饭") }
+        Button { perform("trade") } label: { MistTile(chinese: "换", english: "Trade", price: "+\(t.prices.barter) 斋饭") }
             .accessibilityLabel("换 Trade a material. \(t.prices.barter) 斋饭 for one material from the pack")
             .accessibilityIdentifier("town.trade")
     }
@@ -333,7 +333,7 @@ struct TownView: View {
         section("城里 About town") {
             link("讨价还价 Haggle", "Bargain in Chinese for a sack of \(t.prices.haggle) 斋饭", "bubble.left.and.bubble.right", id: "town.haggle") { HaggleScreen(town: id) }
             Button { perform("offer") } label: {
-                TownRow(title: "寺庙 An offering", detail: "Lifts the party's spirits, once a day · \(t.prices.offering) 铜钱", symbol: "flame")
+                MistRow(title: "寺庙 An offering", detail: "Lifts the party's spirits, once a day · \(t.prices.offering) 铜钱", symbol: "flame")
             }
             .buttonStyle(.plain)
             .disabled(action.busy)
@@ -355,7 +355,7 @@ struct TownView: View {
             link("通关文牒 Your travel rescript", "\(t.seals) of \(t.allSeals) seals", "book.closed", id: "town.passport") { PassportScreen() }
             switch t.stone {
             case "open":
-                TownRow(title: "石碑 The roadside stone stands open", detail: t.idiom ?? "", symbol: "square.stack.3d.up")
+                MistRow(title: "石碑 The roadside stone stands open", detail: t.idiom ?? "", symbol: "square.stack.3d.up")
             case "closed":
                 link("石碑 An old stone by the road", "Half covered in moss", "square.stack.3d.up", id: "town.stone") { StoneScreen(town: id) }
             default:

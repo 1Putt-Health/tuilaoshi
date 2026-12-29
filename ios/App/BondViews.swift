@@ -15,37 +15,35 @@ struct BondTalkView: View {
     @State private var pinyin: Bool?
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let talk {
-                words(talk)
-                ScrollViewReader { proxy in
+        GeometryReader { geo in
+            ZStack {
+                PaintedBackdrop(painting: PartyPainting.name, share: talk == nil ? 0.4 : 0.3)
+                if talk != nil {
+                    conversation
+                } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(talk.lines.enumerated()), id: \.offset) { i, l in line(talk, l).id(i) }
-                            if waiting { Text("\(name) is thinking…").font(.footnote).foregroundStyle(.secondary) }
+                        Group {
+                            if let trouble {
+                                ClaudeAway(message: trouble).accessibilityIdentifier("talk.trouble")
+                            } else {
+                                ProgressView("\(name) is thinking…").frame(maxWidth: .infinity)
+                            }
                         }
-                        .padding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onMist(gap: geo.size.height * 0.2)
                     }
-                    .onChange(of: talk.lines.count) { proxy.scrollTo(talk.lines.count - 1, anchor: .bottom) }
+                    .fadesBelowBar()
                 }
-                if let note = talk.note { Text(note).font(.footnote).foregroundStyle(Theme.ochre).padding(.horizontal).accessibilityIdentifier("talk.note") }
-                if let trouble { Text(trouble).font(.footnote).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("talk.failed").padding(.horizontal) }
-                composer
-            } else if let trouble {
-                ClaudeAway(message: trouble).accessibilityIdentifier("talk.trouble")
-            } else {
-                ProgressView("\(name) is thinking…").frame(maxHeight: .infinity)
             }
         }
+        .foregroundStyle(Theme.ink)
         .navigationTitle("谈心 \(name)")
-        .navigationBarTitleDisplayMode(.inline)
+        .paintedBar()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Done") { Task { await engine.endTalk(); dismiss() } }.accessibilityIdentifier("talk.done")
+                Button("Done") { Task { await engine.endTalk(); dismiss() } }.tint(Theme.deepJade).accessibilityIdentifier("talk.done")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Toggle("拼音", isOn: Binding(get: { pinyin ?? engine.early }, set: { pinyin = $0 })).toggleStyle(.button)
+                Toggle("拼音", isOn: Binding(get: { pinyin ?? engine.early }, set: { pinyin = $0 })).toggleStyle(.button).tint(Theme.deepJade)
             }
         }
         .task {
@@ -54,22 +52,46 @@ struct BondTalkView: View {
         }
     }
 
+    /// The words to use over the painting, then what has been said, on mist.
+    private var conversation: some View {
+        VStack(spacing: 0) {
+            if let talk {
+                words(talk)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(talk.lines.enumerated()), id: \.offset) { i, l in line(talk, l).id(i) }
+                            if waiting { Text("\(name) is thinking…").font(.footnote).foregroundStyle(Theme.soft) }
+                        }
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .onChange(of: talk.lines.count) { proxy.scrollTo(talk.lines.count - 1, anchor: .bottom) }
+                }
+                if let note = talk.note { Text(note).font(.footnote).foregroundStyle(Theme.deepOchre).padding(.horizontal).accessibilityIdentifier("talk.note") }
+                if let trouble { Text(trouble).font(.footnote).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("talk.failed").padding(.horizontal) }
+                composer
+            }
+        }
+    }
+
     private func words(_ t: PartyTalk) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Use these words:").font(.caption.bold()).foregroundStyle(Theme.ochre)
+            Text("Use these words:").font(.caption.bold()).foregroundStyle(Theme.deepOchre)
             ForEach(t.words, id: \.self) { w in
-                (Text(w.chinese + "  ").font(.headline) + Pinyin.coloured(w.pinyin) + Text("  " + w.english).foregroundStyle(.secondary)).font(.subheadline)
+                (Text(w.chinese + "  ").font(.headline) + Pinyin.coloured(w.pinyin, onMist: true) + Text("  " + w.english).foregroundStyle(Theme.soft)).font(.subheadline)
             }
-            Text("Bond from talk today: +\(t.gained), up to \(t.cap) a day").font(.caption2).foregroundStyle(.secondary)
+            Text("Bond from talk today: +\(t.gained), up to \(t.cap) a day").font(.caption2).foregroundStyle(Theme.soft)
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary)
+        .background(Theme.mist.opacity(0.94), in: .rect(cornerRadius: 16))
+        .padding(.horizontal, 16).padding(.vertical, 8)
     }
 
     @ViewBuilder private func line(_ t: PartyTalk, _ l: PartyTalk.Line) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(l.you == true ? "你" : t.with).font(.caption.bold()).foregroundStyle(l.you == true ? Theme.slate : Theme.cinnabar)
+            Text(l.you == true ? "你" : t.with).font(.caption.bold()).foregroundStyle(l.you == true ? Theme.deepJade : Theme.deepCinnabar)
             if l.you == true {
                 Text(l.text).font(.body)
             } else {
@@ -125,24 +147,19 @@ struct IdiomDuelView: View {
     @State private var unsaved: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let duel {
-                    board(duel)
-                    if let trouble { Text(trouble).font(.footnote).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("duel.failed") }
-                } else if let trouble {
-                    ClaudeAway(message: trouble).accessibilityIdentifier("duel.trouble")
-                } else {
-                    ProgressView("\(name) picks an opening idiom…")
-                }
+        GeometryReader { geo in
+            ZStack {
+                PaintedBackdrop(painting: PartyPainting.name, share: 0.4)
+                ScrollView { page.onMist(gap: geo.size.height * 0.2) }
+                    .fadesBelowBar()
             }
-            .padding()
         }
+        .foregroundStyle(Theme.ink)
         .navigationTitle("成语接龙 \(name)")
-        .navigationBarTitleDisplayMode(.inline)
+        .paintedBar()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Done") { end() }.accessibilityIdentifier("duel.done")
+                Button("Done") { end() }.tint(Theme.deepJade).accessibilityIdentifier("duel.done")
             }
         }
         .alert("The duel wasn't saved", isPresented: Binding(get: { unsaved != nil }, set: { if !$0 { unsaved = nil } })) {
@@ -158,6 +175,19 @@ struct IdiomDuelView: View {
         }
     }
 
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let duel {
+                board(duel)
+                if let trouble { Text(trouble).font(.footnote).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("duel.failed") }
+            } else if let trouble {
+                ClaudeAway(message: trouble).accessibilityIdentifier("duel.trouble")
+            } else {
+                ProgressView("\(name) picks an opening idiom…")
+            }
+        }
+    }
+
     private func end() {
         Task {
             do {
@@ -170,35 +200,35 @@ struct IdiomDuelView: View {
     @ViewBuilder private func board(_ d: IdiomDuel) -> some View {
         HStack {
             Text(String(repeating: "♥", count: d.lives) + String(repeating: "·", count: max(d.maxLives - d.lives, 0)))
-                .foregroundStyle(Theme.cinnabar).accessibilityIdentifier("duel.lives")
+                .foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("duel.lives")
             Spacer()
             Text("links \(d.links)/\(d.toWin)").font(.subheadline.monospacedDigit())
         }
         if !d.chain.isEmpty {
-            Text(d.chain.joined(separator: " → ") + " →").font(.footnote).foregroundStyle(.secondary)
+            Text(d.chain.joined(separator: " → ") + " →").font(.footnote).foregroundStyle(Theme.soft)
         }
         if let last = d.last {
             VStack(alignment: .leading, spacing: 2) {
-                Pinyin.coloured(last.pinyin).font(.subheadline)
+                Pinyin.coloured(last.pinyin, onMist: true).font(.subheadline)
                 Text(last.text).font(.system(size: 40, weight: .semibold)).accessibilityIdentifier("duel.last")
-                Text(last.meaning).font(.callout).foregroundStyle(.secondary)
+                Text(last.meaning).font(.callout).foregroundStyle(Theme.soft)
             }
             if let end = last.text.last {
-                Text("Answer with an idiom that starts with \(String(end)) (or a homophone).").font(.caption).foregroundStyle(.secondary)
+                Text("Answer with an idiom that starts with \(String(end)) (or a homophone).").font(.caption).foregroundStyle(Theme.soft)
             }
         }
         if let h = d.hint {
             HStack(alignment: .firstTextBaseline) {
-                Text("Hint").font(.caption.bold()).foregroundStyle(Theme.ochre)
+                Text("Hint").font(.caption.bold()).foregroundStyle(Theme.deepOchre)
                 Text(h.text).font(.title3)
-                Pinyin.coloured(h.pinyin).font(.footnote)
-                Text(h.meaning).font(.footnote).foregroundStyle(.secondary)
+                Pinyin.coloured(h.pinyin, onMist: true).font(.footnote)
+                Text(h.meaning).font(.footnote).foregroundStyle(Theme.soft)
             }
         }
         if d.over == true {
             Text(d.won == true ? "You win the duel! +\(d.pay) 铜钱. Every idiom met joins your reviews."
                                : "Out of lives. Every idiom met joins your reviews; try again tomorrow or now.")
-                .font(.headline).foregroundStyle(d.won == true ? Theme.jade : Theme.cinnabar)
+                .font(.headline).foregroundStyle(d.won == true ? Theme.deepJade : Theme.deepCinnabar)
                 .accessibilityIdentifier("duel.result")
         } else {
             HStack {
@@ -211,12 +241,12 @@ struct IdiomDuelView: View {
                     .accessibilityIdentifier("duel.play")
             }
             Button { move(nil) } label: { Label("Hint (that link earns no bond)", systemImage: "lightbulb") }
-                .buttonStyle(.bordered).disabled(waiting)
+                .buttonStyle(OutlineButton()).disabled(waiting)
                 .accessibilityIdentifier("duel.hint")
         }
-        if waiting { Text("\(name) thinks…").font(.footnote).foregroundStyle(.secondary) }
+        if waiting { Text("\(name) thinks…").font(.footnote).foregroundStyle(Theme.soft) }
         if let note = d.note, !note.isEmpty {
-            Text(note).font(.footnote).foregroundStyle(Theme.ochre).accessibilityIdentifier("duel.note")
+            Text(note).font(.footnote).foregroundStyle(Theme.deepOchre).accessibilityIdentifier("duel.note")
         }
     }
 
@@ -244,11 +274,10 @@ struct ClaudeAway: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Claude isn't reachable", systemImage: "wifi.exclamationmark").font(.headline).foregroundStyle(Theme.cinnabar)
+            Label("Claude isn't reachable", systemImage: "wifi.exclamationmark").font(.headline).foregroundStyle(Theme.deepCinnabar)
             Text(message).font(.body)
-            Text("Everything else in the game works without it.").font(.footnote).foregroundStyle(.secondary)
+            Text("Everything else in the game works without it.").font(.footnote).foregroundStyle(Theme.soft)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
     }
 }

@@ -36,6 +36,21 @@ final class PartyForgeTests: XCTestCase {
         XCTAssertTrue(error?.localizedDescription.contains("同行") == true, "a closed scene is refused: \(String(describing: error))")
     }
 
+    /// On the smallest iPhone, the largest and an iPad, the painting covers
+    /// the width, and every disciple's tag lies on it and clear of the page.
+    func testTheTagsLieOnThePainting() {
+        for screen in [CGSize(width: 375, height: 667), CGSize(width: 440, height: 956), CGSize(width: 1032, height: 1376), CGSize(width: 1376, height: 1032)] {
+            let painting = PartyPainting(screen: screen)
+            XCTAssertLessThanOrEqual(painting.origin.x, 0)
+            XCTAssertGreaterThanOrEqual(painting.origin.x + PartyPainting.size.width * painting.scale, screen.width - 0.01, "\(screen)")
+            for name in ["孙悟空", "白龙马", "猪八戒", "沙悟净"] {
+                guard let tag = painting.tag(name) else { XCTFail("no tag for \(name)"); continue }
+                XCTAssertTrue(tag.x >= 52 && tag.x <= screen.width - 52, "\(name) on \(screen): \(tag)")
+                XCTAssertTrue(tag.y > 60 && tag.y + 23 < painting.bottom, "\(name) on \(screen): \(tag)")
+            }
+        }
+    }
+
     func testClaudesPartsSayPlainlyWhenSignedOut() throws {
         let core = try open()
         defer { try? core.close() }
