@@ -68,7 +68,7 @@ jobs:
           # A line must be a plain Class or Class/testName: Xcode runs nothing, and says nothing, for a name it
           # does not know (a stray CR from a CRLF checkout would silently drop that screen from CI).
           while read -r t; do
-            [[ "$t" =~ ^[A-Za-z_][A-Za-z0-9_]*(/test[A-Za-z0-9_]*)?$ ]] || { echo "::error::ios/ui-tests-in-ci.txt: '$t' is not Class or Class/testName"; exit 1; }
+            [[ "$t" =~ ^[A-Za-z_][A-Za-z0-9_]*(/test[A-Za-z0-9_]*)?$ ]] || { echo "::error::ios/ui-tests-in-ci.txt: $(printf '%q' "$t") is not Class or Class/testName"; exit 1; }
             only+=("-only-testing:TuiLaoShiUITests/$t")
           done < <(grep -v '^#' ui-tests-in-ci.txt | grep .)
           [ "${#only[@]}" -gt 0 ] || { echo "::error::ios/ui-tests-in-ci.txt names no tests"; exit 1; }

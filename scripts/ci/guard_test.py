@@ -75,8 +75,8 @@ class Guard(unittest.TestCase):
         # Xcode runs nothing, and says nothing, for a name it doesn't know.
         root = HERE.parent.parent
         code = '\n'.join(p.read_text(encoding='utf8') for p in (root / 'ios/UITests').glob('*.swift'))
-        # Split on \n only: splitlines() also drops a stray \r or \f, which ios.yml's `read` keeps.
-        for name in (root / guard.SCREENS).read_text(encoding='utf8').split('\n'):
+        # Read the bytes and split on \n only: read_text() and splitlines() both turn or drop a stray \r or \f, which ios.yml's `read` keeps.
+        for name in (root / guard.SCREENS).read_bytes().decode('utf8').split('\n'):
             if not name or name.startswith('#'):
                 continue
             self.assertRegex(name, SCREEN_LINE, f'{guard.SCREENS}: {name!r} is not a plain Class or Class/testName')
