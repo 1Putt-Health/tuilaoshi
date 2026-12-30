@@ -16,6 +16,7 @@ import sys
 
 LABEL = 'weaker-checks-ok'
 BASELINE = 'scripts/file-length-baseline.txt'
+SCREENS = 'ios/ui-tests-in-ci.txt'  # adding a test is free, taking one out isn't
 
 # The checks themselves. Any edit needs a look.
 CHECKS = re.compile(
@@ -65,13 +66,15 @@ def judge(files):
         for p in sorted({path, old}):
             if CHECKS.search(p):
                 found.append(f'{p} is one of the checks, and it changes')
+        if old == SCREENS and path != SCREENS:
+            found.append(f'{SCREENS}, the iPhone screen tests that run on GitHub, is now {path}')
         if patch is None:
             # Unchanged renames have no patch, nor does one too long to show.
             if f['status'] == 'renamed' and not f.get('changes'):
                 if is_test(old) and not is_test(path):
                     found.append(f'{old} no longer runs as a test: it is now {path}')
                 continue
-            if is_test(path) or is_test(old) or path == BASELINE or old == BASELINE:
+            if is_test(path) or is_test(old) or {path, old} & {BASELINE, SCREENS}:
                 found.append(f'{path} changes too much to read here')
             continue
         added, removed = lines(patch, '+'), lines(patch, '-')
@@ -80,6 +83,10 @@ def judge(files):
             for p, n in lengths(added).items():
                 if n > before.get(p, 0):
                     found.append(f'{p} may now be {n} lines long' + (f', up from {before[p]}' if p in before else ''))
+        if path == SCREENS:
+            kept = {a.strip() for a in added}
+            found += [f'the iPhone screen test {r.strip()} would no longer run on GitHub' for r in removed
+                      if r.strip() and not r.startswith('#') and r.strip() not in kept]
         for name, runs in RUNS_A_CHECK.items():
             if path.rsplit('/', 1)[-1] == name:
                 kept = [a.strip().rstrip(',') for a in added]

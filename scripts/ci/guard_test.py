@@ -2,6 +2,7 @@
 """Tests for the scripts here that decide whether a change may merge."""
 import json
 import os
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -51,6 +52,29 @@ class Guard(unittest.TestCase):
         self.stops(f(b, '-557 a.go\n+600 a.go'), why='600 lines long, up from 557')
         self.stops(f(b, '+510 new.go'), why='new.go may now be 510')
         self.passes(f(b, '-557 a.go\n+540 a.go'))
+
+    def test_the_iphone_screens_that_run(self):
+        s = guard.SCREENS
+        self.passes(f(s, '+RoadScreensUITests\n+StudyUITests/testTheRoad'))
+        self.passes(f(s, '-ChapterUITests\n-# a note\n+RoadUITests\n+ChapterUITests'))
+        self.stops(f(s, '-ChapterUITests'), why='ChapterUITests would no longer run')
+        self.stops(f(s, '-ChapterUITests\n+# ChapterUITests'), why='no longer run')
+        self.stops(f(s, '-ChapterUITests\n+ChapterUITests/testOne'), why='no longer run')
+        self.stops(f('ios/old.txt', None, 'renamed', previous_filename=s, changes=0), why='is now ios/old.txt')
+        self.stops({'filename': s, 'status': 'modified', 'changes': 9000}, why='too much to read')
+
+    def test_every_screen_test_named_exists(self):
+        # Xcode runs nothing, and says nothing, for a name it doesn't know.
+        root = HERE.parent.parent
+        code = '\n'.join(p.read_text(encoding='utf8') for p in (root / 'ios/UITests').glob('*.swift'))
+        for name in (root / guard.SCREENS).read_text(encoding='utf8').splitlines():
+            if not name or name.startswith('#'):
+                continue
+            cls, _, test = name.partition('/')
+            body = re.search(rf'^(?:\w+ )*class {re.escape(cls)}\b.*?^}}', code, re.M | re.S)
+            self.assertTrue(body, f'{guard.SCREENS}: no class {cls} in ios/UITests')
+            if test:
+                self.assertRegex(body[0], rf'func {re.escape(test)}\(', f'{guard.SCREENS}: no {name} in ios/UITests')
 
     def test_the_checks_themselves(self):
         for name in ('.github/workflows/ci.yml', '.golangci.yml', 'scripts/ci/guard.py', 'apps/web/eslint.config.mjs', 'internal/reporules/rules_test.go'):
