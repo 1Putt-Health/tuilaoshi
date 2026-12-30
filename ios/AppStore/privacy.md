@@ -10,7 +10,7 @@ them before submitting.
 Nothing reaches the server until the learner signs in with Apple in Settings.
 Without signing in, study works offline and nothing is collected.
 
-After signing in, the iPhone calls these routes on https://tuilaoshi.vercel.app:
+After signing in, the iPhone calls these routes on https://www.tuilaoshi.app:
 
 | Route | Sends | Kept |
 |---|---|---|

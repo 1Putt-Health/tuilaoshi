@@ -38,7 +38,7 @@ targets:
         # Apple's Keychain and Sign in with Apple: exempt, no documentation.
         ITSAppUsesNonExemptEncryption: false
         # The game's server (apps/web/, Vercel project 1putt/tuilaoshi).
-        TLSServer: https://tuilaoshi.vercel.app
+        TLSServer: https://www.tuilaoshi.app
         UILaunchScreen: {}
         # Exports show in the Files app.
         UIFileSharingEnabled: true
