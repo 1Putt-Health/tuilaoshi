@@ -1,13 +1,17 @@
+import SpriteKit
 import SwiftUI
 
-/// Camp: today's numbers, the stage being worked on, the party, and the
-/// doors to every other part of the game.
+/// Camp: the party on the road in the region's painting, the stage being
+/// worked on, the way on and today's study always at hand below, and
+/// further down the page the day, the party and every other part of the game.
 struct CampView: View {
     /// Opens the 3D game; nil when this build carries none.
     var playChapter: (() -> Void)?
     @Environment(Engine.self) private var engine
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var today: Today?
     @State private var todayFailed: String?
+    @State private var inSight = true // the weather rests under the screens camp leads to
 
     var body: some View {
         Group {
@@ -17,32 +21,21 @@ struct CampView: View {
             case .failed(let message):
                 ContentUnavailableView("Camp didn't open", systemImage: "tent", description: Text(message))
             case .ready(let camp):
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        if let playChapter { PlayChapter(play: playChapter) }
-                        CampFire(party: camp.party, term: camp.term)
-                        header(camp)
-                        numbers(camp)
-                        IncenseRow()
-                        if let today { TodayPanel(today: today) }
-                        if let todayFailed { LoadNote(what: "Today's panel", message: todayFailed) { await loadToday() } }
-                        if let stage = camp.stage { StageCard(stage: stage) }
-                        party(camp)
-                        PartyDoors()
-                        CampFightsPanel()
-                        doors
-                        ChecksPanel()
-                        papers
-                        ProgressSection()
+                GeometryReader { geo in
+                    ZStack {
+                        PilgrimBackdrop(share: 0.54, onTheParty: true)
+                        TermAir(term: camp.term, shown: inSight)
+                        page(camp, height: geo.size.height)
                     }
-                    .padding()
                 }
-                .refreshable { await engine.refresh() }
+                .foregroundStyle(Theme.ink)
             }
         }
+        .onAppear { inSight = true }
+        .onDisappear { inSight = false }
         .task(id: engine.status) { await loadToday() }
         .navigationTitle("营地 Camp")
-        .navigationBarTitleDisplayMode(.inline)
+        .paintedBar()
         .toolbar {
             if case .ready(let camp) = engine.status {
                 ToolbarItem(placement: .topBarLeading) {
@@ -89,72 +82,235 @@ struct CampView: View {
         return parts.joined()
     }
 
-    private func header(_ camp: Camp) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("今日 · \(camp.term)").font(Theme.heading(28))
-            Text("Solar term: \(camp.termEnglish)").font(.subheadline).foregroundStyle(.secondary)
+    private func page(_ camp: Camp, height: CGFloat) -> some View {
+        let large = typeSize.isAccessibilitySize
+        // On a small phone the page starts higher, for the 3D game's door to
+        // clear the tiles at the foot.
+        let gap = large ? height * 0.2 : min(height * 0.43, playChapter == nil ? height : max(height * 0.3, height - 376))
+        return VStack(spacing: 0) {
+            ScrollView {
+                ZStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 24) {
+                        if large { chips(camp) }
+                        VStack(alignment: .leading, spacing: 14) {
+                            if let stage = camp.stage { StageBlock(stage: stage) }
+                            if let playChapter { PlayChapter(play: playChapter) }
+                            if large { ways(camp) }
+                        }
+                        VStack(alignment: .leading, spacing: 14) {
+                            if let today { TodayPanel(today: today) }
+                            if let todayFailed { LoadNote(what: "Today's panel", message: todayFailed) { await loadToday() } }
+                            IncenseRow()
+                        }
+                        party(camp)
+                        CampFightsPanel()
+                        MistSection(title: "工具书 Reference") { door(.lookup); door(.radicals) }
+                        ChecksPanel()
+                        papers(camp)
+                        ProgressSection()
+                    }
+                    .onMist(gap: gap)
+                    if !large { chips(camp).padding(.horizontal, 20).padding(.top, 12) }
+                }
+            }
+            .refreshable { await engine.refresh() }
+            .fadesBelowBar()
+            .overlay(alignment: .bottom) {
+                // Rows melt away above the tiles instead of being cut.
+                if !large { Theme.fade.frame(height: 28).allowsHitTesting(false).accessibilityHidden(true) }
+            }
+            if !large {
+                ways(camp)
+                    .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
+                    .background(Theme.mist)
+            }
         }
     }
 
-    private func numbers(_ camp: Camp) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-            GridRow {
-                Number(value: "\(camp.due)", label: (camp.newLeft ?? 0) > 0 ? "Cards due, \(camp.newLeft ?? 0) new" : "Cards due", tint: Theme.cinnabar, id: "camp.due")
-                Number(value: "\(camp.streak)", label: "Day streak", tint: Theme.ochre, id: "camp.streak")
+    /// The solar term, the streak and the purse, on the painting's sky.
+    private func chips(_ camp: Camp) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { term(camp); Spacer(minLength: 0); purse(camp) }
+            VStack(alignment: .leading, spacing: 8) { term(camp); purse(camp) }
+        }
+        .font(.footnote.weight(.semibold))
+    }
+
+    private func term(_ camp: Camp) -> some View {
+        Text("\(camp.term) \(camp.termEnglish)").modifier(Chip())
+            .accessibilityLabel("Solar term: \(camp.term) \(camp.termEnglish)")
+    }
+
+    private func purse(_ camp: Camp) -> some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                Text("\(camp.streak)").accessibilityIdentifier("camp.streak")
+                Text(camp.streak == 1 ? "day" : "days")
             }
-            GridRow {
-                Number(value: "\(camp.tongqian)", label: "铜钱 copper", tint: Theme.slate)
-                Number(value: "Lv \(camp.level)", label: "\(camp.rank) \(camp.rankEnglish)", tint: Theme.jade)
+            Text("\(camp.tongqian) 铜钱")
+        }
+        .monospacedDigit()
+        .modifier(Chip())
+    }
+
+    /// The road, and the day's four usual places: four tiles in a row, or
+    /// two at large text.
+    private func ways(_ camp: Camp) -> some View {
+        VStack(spacing: 10) {
+            NavigationLink(value: Door.road) { Text("上路 Walk on") }
+                .buttonStyle(WideButton())
+                .accessibilityIdentifier("door.road")
+            if typeSize >= .xxLarge {
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) { study(camp); tile(.read, "读", "Read") }
+                    HStack(spacing: 8) { tile(.towns, "城镇", "Towns"); tile(.talk, "谈", "Talk") }
+                }
+            } else {
+                HStack(spacing: 8) { study(camp); tile(.read, "读", "Read"); tile(.towns, "城镇", "Towns"); tile(.talk, "谈", "Talk") }
             }
         }
+        .fixedSize(horizontal: false, vertical: true) // the tiles share one height
+    }
+
+    private func tile(_ door: Door, _ chinese: String, _ english: String) -> some View {
+        NavigationLink(value: door) { CampTile(chinese: chinese, english: english) }
+            .buttonStyle(RowButton())
+            .accessibilityLabel(door.title)
+            .accessibilityHint(door.subtitle)
+            .accessibilityIdentifier("door.\(door.rawValue)")
+    }
+
+    /// Study's tile counts the cards due, which stay a text of their own
+    /// for VoiceOver.
+    private func study(_ camp: Camp) -> some View {
+        let new = camp.newLeft ?? 0
+        return tile(.study, "复习", "Study")
+            .overlay(alignment: .bottom) {
+                HStack(spacing: 3) {
+                    Text("\(camp.due)").accessibilityIdentifier("camp.due")
+                    Text("due").accessibilityLabel(new > 0 ? "cards due, \(new) new" : "cards due")
+                }
+                .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.deepCinnabar)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.bottom, 8)
+                .allowsHitTesting(false)
+            }
     }
 
     private func party(_ camp: Camp) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("师徒 The party").font(Theme.heading(20))
-            Text(camp.party.joined(separator: " · ")).font(.body)
-            Text("\(count(camp.learned, "character")) learned, \(camp.mastered) mastered")
-                .font(.footnote).foregroundStyle(.secondary)
+        MistSection(title: "师徒 The party") {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(camp.party.joined(separator: " · ")).font(.body)
+                Text("Lv \(camp.level) · \(camp.rank) \(camp.rankEnglish)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.deepJade)
+                Text("\(count(camp.learned, "character")) learned, \(camp.mastered) mastered")
+                    .font(.footnote).foregroundStyle(Theme.soft)
+            }
+            .padding(.vertical, 4)
+            PartyDoors()
         }
     }
 
-    private var papers: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("营火边 By the fire").font(Theme.heading(20))
+    private func papers(_ camp: Camp) -> some View {
+        MistSection(title: "营火边 By the fire") {
+            CampFire(party: camp.party, term: camp.term).padding(.vertical, 6)
             ForEach(Paper.allCases) { p in
-                NavigationLink(value: p) {
-                    Label(p.title, systemImage: p.symbol)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(.background.secondary, in: .rect(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("paper.\(p.rawValue)")
+                NavigationLink(value: p) { MistRow(title: p.title, detail: p.detail, symbol: p.symbol, leads: true) }
+                    .buttonStyle(RowButton())
+                    .accessibilityIdentifier("paper.\(p.rawValue)")
             }
         }
     }
 
-    private var doors: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("去哪儿 Where to").font(Theme.heading(20))
-            ForEach(Door.allCases) { door in
-                NavigationLink(value: door) {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(door.title).font(.headline)
-                            Text(door.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: door.symbol).foregroundStyle(Theme.jade)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(.background.secondary, in: .rect(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("door.\(door.rawValue)")
-            }
+    private func door(_ door: Door) -> some View {
+        NavigationLink(value: door) { MistRow(title: door.title, detail: door.subtitle, symbol: door.symbol, leads: true) }
+            .buttonStyle(RowButton())
+            .accessibilityIdentifier("door.\(door.rawValue)")
+    }
+}
+
+/// One of the four places on camp's foot, with room under its name for a
+/// count.
+private struct CampTile: View {
+    let chinese: String
+    let english: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(chinese).font(typeSize.isAccessibilitySize ? .title3.bold() : Theme.heading(20))
+            Text(english).font(.caption.weight(.semibold))
+            Text(" ").font(.caption)
         }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.horizontal, 6).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Theme.tile, in: .rect(cornerRadius: 14))
+        .contentShape(.rect(cornerRadius: 14))
+    }
+}
+
+/// Words on a painting, on a pale capsule.
+private struct Chip: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Theme.mist.opacity(0.85), in: .rect(cornerRadius: 16))
+    }
+}
+
+/// The solar term's weather drifting over camp's painting: snow in deep
+/// winter, rain, petals or leaves. Nothing on a clear day, or with Reduce
+/// Motion on.
+private struct TermAir: View {
+    let term: String
+    let shown: Bool
+
+    var body: some View {
+        if let weather = TermWeather(term: term), !Motion.reduced {
+            Sky(weather: weather, shown: shown).id(term)
+        }
+    }
+
+    private struct Sky: View {
+        let shown: Bool
+        @State private var scene: AirScene
+
+        init(weather: TermWeather, shown: Bool) {
+            self.shown = shown
+            _scene = State(wrappedValue: AirScene(weather: weather))
+        }
+
+        var body: some View {
+            SpriteView(scene: scene, isPaused: !shown, options: [.allowsTransparency])
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Weather alone, on nothing.
+final class AirScene: SKScene {
+    private let weather: TermWeather
+
+    init(weather: TermWeather) {
+        self.weather = weather
+        super.init(size: CGSize(width: 390, height: 760))
+        scaleMode = .resizeFill
+        backgroundColor = .clear
+        fall()
+    }
+
+    required init?(coder: NSCoder) { fatalError("AirScene is made in code") }
+
+    override func didChangeSize(_ oldSize: CGSize) {
+        super.didChangeSize(oldSize)
+        if size != oldSize { fall() }
+    }
+
+    private func fall() {
+        removeAllChildren()
+        guard size.width > 0, size.height > 0 else { return }
+        addChild(weather.emitter(over: size))
     }
 }
 
@@ -165,25 +321,26 @@ private struct TodayPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("今天 Today").font(Theme.heading(20))
+            Text("今天 Today").font(Theme.heading(18))
             HStack {
                 ProgressView(value: Double(min(today.reviewed, today.dailyGoal)), total: Double(max(today.dailyGoal, 1)))
-                    .tint(Theme.jade)
-                Text("\(today.reviewed)/\(today.dailyGoal) reviewed").font(.footnote.monospacedDigit())
+                    .tint(Theme.deepJade)
+                Text("\(today.reviewed)/\(today.dailyGoal) reviewed").font(.footnote.monospacedDigit()).fixedSize()
             }
             if today.reviewed > 0 {
-                Text("\(today.correct * 100 / today.reviewed)% right").font(.footnote).foregroundStyle(.secondary)
+                Text("\(today.correct * 100 / today.reviewed)% right").font(.footnote).foregroundStyle(Theme.soft)
             }
             ForEach(today.bounties, id: \.text) { b in
                 HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: b.done ? "checkmark.circle.fill" : "circle").foregroundStyle(b.done ? Theme.jade : .secondary)
+                    Image(systemName: b.done ? "checkmark.circle.fill" : "circle").foregroundStyle(b.done ? Theme.deepJade : Theme.soft)
                     Text(b.text).font(.subheadline)
-                    Spacer()
-                    Text(b.done ? "+\(b.pay) 铜钱" : "\(b.have)/\(b.target)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(b.done ? "+\(b.pay) 铜钱" : "\(b.have)/\(b.target)").font(.caption.monospacedDigit()).foregroundStyle(Theme.soft).fixedSize()
                 }
             }
             Text(today.shields > 0 ? "All three bounties earn a streak shield · \(today.shields) held" : "All three bounties earn a streak shield")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.soft)
             line("节气", "\(today.term.starts ? "今日" : "")\(today.term.name) \(today.term.english)", today.term.text + weather)
             if let f = today.festival {
                 line("节日", f.on ? "\(f.name)快乐！ \(f.english)" : "\(f.name) \(f.english)", f.on ? "Today" : "In \(f.days) day\(f.days == 1 ? "" : "s")")
@@ -204,11 +361,12 @@ private struct TodayPanel: View {
 
     private func line(_ label: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label).font(.caption.bold()).foregroundStyle(Theme.ochre)
+            Text(label).font(.caption.bold()).foregroundStyle(Theme.deepOchre)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(Theme.soft)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -220,8 +378,8 @@ private struct ProgressSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("进度 Progress").font(Theme.heading(20))
-            Text(syncLine).font(.footnote).foregroundStyle(.secondary)
+            Text("进度 Progress").font(Theme.heading(18))
+            Text(syncLine).font(.footnote).foregroundStyle(Theme.soft)
             if !Account.server.isEmpty { ContentStatus() }
             HStack {
                 Button("Sync now") { Task { await engine.syncNow() } }
@@ -236,8 +394,8 @@ private struct ProgressSection: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
-            if let exported { Text(exported).font(.footnote).foregroundStyle(.secondary) }
+            .buttonStyle(OutlineButton())
+            if let exported { Text(exported).font(.footnote).foregroundStyle(Theme.soft) }
         }
     }
 
@@ -256,38 +414,19 @@ private func count(_ n: Int, _ noun: String) -> String {
     "\(n) \(noun)\(n == 1 ? "" : "s")"
 }
 
-private struct Number: View {
-    let value: String
-    let label: String
-    let tint: Color
-    var id = ""
+/// The stage being worked on, large on the mist.
+private struct StageBlock: View {
+    let stage: Camp.Stage
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.title.bold().monospacedDigit()).foregroundStyle(tint)
-                .accessibilityIdentifier(id)
-            Text(label).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.background.secondary, in: .rect(cornerRadius: 12))
-    }
-}
-
-private struct StageCard: View {
-    let stage: Camp.Stage
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("第\(stage.number)难 · \(stage.region)").font(.caption).foregroundStyle(.secondary)
-            Text(stage.name).font(Theme.heading(24))
-            Text(stage.english).font(.subheadline)
+            Text("第\(stage.number)难 · \(stage.region)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.deepCinnabar)
+            Text(stage.name).font(typeSize.isAccessibilitySize ? .title.bold() : Theme.heading(32)).accessibilityAddTraits(.isHeader)
+            Text(stage.english).font(.callout)
             Text("Facing \(stage.demon) \(stage.demonEnglish) at \(stage.location)")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Theme.soft)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.cinnabar.opacity(0.5)))
     }
 }
 
@@ -297,19 +436,22 @@ private struct PlayChapter: View {
 
     var body: some View {
         Button(action: play) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("西游记").font(Theme.heading(24))
-                    Text("Play Journey to the West").font(.subheadline)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("西游记").font(Theme.heading(20))
+                    Text("Play Journey to the West").font(.footnote.weight(.semibold))
                 }
-                Spacer()
-                Image(systemName: "play.circle.fill").font(.largeTitle)
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: "play.circle.fill").font(.title).accessibilityHidden(true)
             }
-            .padding()
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(minHeight: 56)
             .foregroundStyle(.white)
-            .background(Theme.jade, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.deepJade, in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowButton())
         .accessibilityIdentifier("camp.chapter")
     }
 }

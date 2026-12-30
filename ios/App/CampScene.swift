@@ -323,7 +323,7 @@ enum TermWeather: Equatable {
     }()
 }
 
-/// The campfire at the top of camp. It is decoration, so VoiceOver passes it by.
+/// The campfire by camp's papers. It is decoration, so VoiceOver passes it by.
 struct CampFire: View {
     let party: [String]
     let term: String
