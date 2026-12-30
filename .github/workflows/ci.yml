@@ -1,5 +1,9 @@
 name: CI
 
+# Every check a change needs, and one answer, `gate`, that master's rule waits
+# for. The iPhone and web checks are in ios.yml and web.yml, called from here:
+# a workflow with its own path filter doesn't report when it has nothing to do,
+# so a merge couldn't wait for it.
 on:
   push:
     branches: [master]
@@ -8,7 +12,7 @@ on:
 
 # A new push to a PR cancels its run still going; master's runs always finish.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -16,65 +20,94 @@ permissions:
   pull-requests: read
 
 jobs:
-  check:
-    # Drafts don't run: sessions run make check and lint through test-slot
-    # first, then mark the PR ready. A skipped job still reports success.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+  # Which checks the change needs (scripts/ci/changed.sh). If the list of files
+  # can't be read, all of them.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.changed.outputs.go }}
+      web: ${{ steps.changed.outputs.web }}
+      ios: ${{ steps.changed.outputs.ios }}
     steps:
-      # A PR that changes only docs or Markdown skips the build and tests, but
-      # the job still runs and passes, so a required check is satisfied. The
-      # two docs the tests read count as code. On master everything runs.
-      - name: What changed
-        id: changes
-        if: github.event_name == 'pull_request'
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - id: changed
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          code=true
-          if files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY"); then
-            code=false
-            while IFS= read -r f; do
-              case "$f" in
-                docs/features.md | docs/battle-states.md) code=true ;;
-                *.md | docs/*) ;;
-                *) code=true ;;
-              esac
-            done <<< "$files"
+          if [ -n "$PR" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files" || : > "$RUNNER_TEMP/files"
+          else
+            # The compare lists at most 300 files; that many means everything.
+            gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
+              --jq 'if (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else empty end' > "$RUNNER_TEMP/files" || : > "$RUNNER_TEMP/files"
           fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "code changed: $code"
+          scripts/ci/changed.sh < "$RUNNER_TEMP/files" | tee -a "$GITHUB_OUTPUT"
 
+  go:
+    needs: changes
+    # Drafts don't run: sessions run make check and lint through test-slot
+    # first, then mark the PR ready.
+    if: needs.changes.outputs.go == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
       - uses: actions/checkout@v4
-        if: steps.changes.outputs.code != 'false'
 
       - uses: actions/setup-go@v5
-        if: steps.changes.outputs.code != 'false'
         with:
           go-version-file: go.mod
 
-      - name: Format, file length, vet, build, test
-        if: steps.changes.outputs.code != 'false'
+      - name: Format, file length, content, vet, build, test
         run: make check
 
-      - name: Test far from UTC (UTC+14, then UTC-11)
-        if: steps.changes.outputs.code != 'false'
+      - name: Test far from UTC (UTC+14, then UTC-11), and just before midnight
         run: |
           TZ=Pacific/Kiritimati go test -count=1 ./...
           TZ=Pacific/Pago_Pago go test -count=1 ./...
+          TZ=$(scripts/ci/late-zone.sh) go test -count=1 ./...
 
       # golangci-lint's own analysis cache; setup-go already caches modules
       # and the build cache.
       - uses: actions/cache@v4
-        if: steps.changes.outputs.code != 'false'
         with:
           path: ~/.cache/golangci-lint
           key: golangci-lint-${{ runner.os }}-${{ hashFiles('go.sum', '.golangci.yml', 'Makefile') }}
           restore-keys: golangci-lint-${{ runner.os }}-
 
       - name: Lint
-        if: steps.changes.outputs.code != 'false'
         run: make lint
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && !github.event.pull_request.draft
+    uses: ./.github/workflows/web.yml
+
+  # Runs on drafts too: nothing else tests the iPhone app.
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios.yml
+
+  # Required on master. On a draft it goes by another name, so the draft's
+  # skipped checks never count as passed once the PR is marked ready.
+  gate:
+    name: ${{ github.event.pull_request.draft && 'draft, not all checked yet' || 'gate' }}
+    needs: [changes, go, web, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ !github.event.pull_request.draft }}
+        with:
+          sparse-checkout: scripts
+      - if: ${{ !github.event.pull_request.draft }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: scripts/ci/gate.sh

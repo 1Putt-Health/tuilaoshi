@@ -1,4 +1,4 @@
-.PHONY: build run test fmt check lint golden recordings launcher demonart freqlist proofsheet contentcheck sweep reminder reminder-off ios ios-core ios-test ios-archive clean
+.PHONY: build run test fmt check lint golden recordings launcher demonart freqlist proofsheet contentcheck sweep reminder reminder-off ios ios-core ios-test ios-archive ios-game-check clean
 
 GOLANGCI_LINT = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
 
@@ -22,6 +22,8 @@ check:
 		echo "These files are not gofmt-formatted. Run 'make fmt':"; echo "$$unformatted"; exit 1; \
 	fi
 	./scripts/check-file-length.sh
+	python3 scripts/ci/guard_test.py
+	go run ./cmd/contentcheck
 	go vet ./...
 	go build ./...
 	go test ./...
@@ -65,12 +67,16 @@ ios-test: ios-core
 	cd ios && xcodegen generate && xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
 		-destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath DerivedData -quiet
 
+# The 3D game isn't in git: a signed archive stops here if it isn't all in ios/chapter.
+ios-game-check:
+	python3 scripts/check-game.py
+
 # A Release archive for App Store Connect (ios/build/TuiLaoShi.xcarchive),
 # then the .ipa from it (ios/build/export) per ios/ExportOptions.plist. The
 # build number is the commit count. Signing needs the team's account in
 # Xcode; UNSIGNED=1 checks the archive builds without it and skips the export.
 IOS_BUILD_NUMBER = $(shell git rev-list --count HEAD)
-ios-archive: ios-core
+ios-archive: $(if $(UNSIGNED),,ios-game-check) ios-core
 	cd ios && xcodegen generate && xcodebuild archive -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
 		-configuration Release -destination 'generic/platform=iOS' -archivePath build/TuiLaoShi.xcarchive \
 		-derivedDataPath DerivedData -quiet CURRENT_PROJECT_VERSION=$(IOS_BUILD_NUMBER) \
