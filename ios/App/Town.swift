@@ -237,9 +237,9 @@ struct ChineseText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if showPinyin, let tokens {
+            if showPinyin, let pieces = tokens.map(Punctuation.split) {
                 FlowLayout(spacing: size * 0.3, lineSpacing: 4) {
-                    ForEach(Array(tokens.enumerated()), id: \.offset) { _, tok in
+                    ForEach(Array(pieces.enumerated()), id: \.offset) { n, tok in
                         VStack(spacing: 0) {
                             Pinyin.coloured(tok.pinyin ?? " ", onMist: scheme == .light).font(.system(size: size * 0.55))
                                 .lineLimit(1).fixedSize()
@@ -247,6 +247,7 @@ struct ChineseText: View {
                                 .background(picked == tok ? Theme.ochre.opacity(0.3) : .clear, in: .rect(cornerRadius: 3))
                         }
                         .onTapGesture { if tok.english != nil { picked = picked == tok ? nil : tok } }
+                        .layoutValue(key: StaysWithPrevious.self, value: n > 0 && Punctuation.joins(pieces[n - 1].text, tok.text))
                     }
                 }
             } else {
