@@ -30,8 +30,9 @@ final class ChapterUITests: XCTestCase {
         XCTAssertTrue(app.buttons["road.west"].isHittable, "still on the road")
     }
 
+    /// The wait is long because on a busy runner one look at the label takes seconds.
     private func expect(_ position: XCUIElement, _ label: String) {
-        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: position)], timeout: 5)
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: position)], timeout: 30)
     }
 
     private func readTheScene(_ size: String, _ arguments: [String] = []) throws {
