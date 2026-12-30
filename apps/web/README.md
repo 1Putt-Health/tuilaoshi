@@ -1,6 +1,17 @@
-# TuiLaoShi server
+# TuiLaoShi website and server
 
-A Next.js app (App Router, route handlers under `app/api`) that signs people in, syncs progress between their devices, serves the course content the phone downloads, and forwards the game's Claude calls so the API key stays on the server.
+One Next.js app with two parts, deployed as one Vercel project at www.tuilaoshi.app:
+
+- **The website:** the home page, `/support` and `/privacy` (the App Store asks for the last two). Static pages, no cookies, no analytics.
+- **The game's server:** route handlers under `app/api`. It signs people in, syncs progress between their devices, serves the course content the phone downloads, and forwards the game's Claude calls so the API key stays on the server.
+
+## Website
+
+- **Privacy policy.** `content/privacy-policy.md` is a copy of `ios/AppStore/privacy-policy.md`; a test keeps the two the same.
+- **Support address.** `lib/support.ts`. Cloudflare's Email Routing forwards it.
+- **Chinese text.** The brush-style font holds only the characters in use. After adding Chinese, run `scripts/font.py` (its first lines say how); a test fails until you do.
+- **Pictures.** `images/` are the game's own: the app icon's painting, the chapter map's pictures and screens from the chapters.
+- **Fonts.** Alegreya and LXGW WenKai Screen, both SIL Open Font License; the licences are in `fonts/`.
 
 ## Routes
 
@@ -35,7 +46,7 @@ Errors are `{error}` with the status code. Tokens last a year.
 
 ## Workspace
 
-This folder and the website (`apps/site`, tuilaoshi.app) are npm workspaces run by Turborepo from the repo root; `npm ci` there installs both. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
+This folder is an npm workspace run by Turborepo from the repo root; `npm ci` there installs it. `apps/site` is the website's old home, and goes away next. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
 
 ## Run
 
@@ -57,12 +68,12 @@ To run the store tests against Postgres as well, give them a throwaway database 
 
 ## Deploy (Vercel + Neon)
 
-1. Create a Vercel project from this repository with Root Directory `apps/web` (it is 1putt/tuilaoshi, and must keep the address tuilaoshi.vercel.app, which the app has built in), and add a Neon Postgres database. It sets `DATABASE_URL`; use the pooled URL.
+1. The Vercel project is 1putt/tuilaoshi.app, with Root Directory `apps/web` and a Neon Postgres database, which sets `DATABASE_URL`; use the pooled URL. Its domains are www.tuilaoshi.app and tuilaoshi.app, which redirects there. The app has tuilaoshi.vercel.app built in up to build 835, so the project needs that address too.
 2. Set the variables in `.env.example` in the project's environment settings. `SESSION_SECRET` should be 32+ random characters, for example from `openssl rand -base64 48`.
 3. Migrations run on every Vercel build (`vercel-build`), so the database is ready when the server is; they are safe to repeat. To run them by hand: `DATABASE_URL=... npm run migrate`.
 4. A push to master deploys it. Other branches get no preview deployment (`vercel.json`), since the variables are set for Production only.
 5. After each merge the Live workflow runs `scripts/check-live.sh` against the server and the website. Run it by hand to see whether the server, its `SESSION_SECRET` and its database all work.
 
-If a merge to master starts no deployment here (GitHub shows a Vercel status for the website only), check that the project is still connected to the repository (it had stopped deploying on 2026-12-29). The connection is under Settings > Git. Connecting deploys nothing by itself: merge something, or create a deployment of `master` on the Deployments page.
+If a merge to master starts no deployment here (GitHub shows no Vercel status for it), check that the project is still connected to the repository (it had stopped deploying on 2026-12-29). The connection is under Settings > Git. Connecting deploys nothing by itself: merge something, or create a deployment of `master` on the Deployments page.
 
 Vercel caps request bodies at 4.5 MB, so `SYNC_MAX_BYTES` defaults to 4,000,000.
