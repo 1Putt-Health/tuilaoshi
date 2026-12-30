@@ -7,7 +7,8 @@ The server (apps/web/README.md, "Deploy") has to be running before submitting.
 
 ## Notes for the reviewer (paste into App Store Connect)
 
-TuiLaoShi is a Mandarin study game set on the road of Journey to the West. No
+TuiLaoShi is a video game that teaches Mandarin through stories. This version
+has one, Journey to the West. No
 account is needed to play, study, read or walk the road, offline, straight
 after install. Only sync and the Claude features need signing in.
 
