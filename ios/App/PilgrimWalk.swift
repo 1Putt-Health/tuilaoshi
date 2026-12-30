@@ -49,9 +49,9 @@ struct PilgrimWalk {
     /// The frame he stands still on.
     func standing(_ facing: Facing) -> SKTexture? { frames[facing]?.first }
 
-    /// The sprite's square side for a map cell: the figure about 1.3 cells
-    /// tall, standing on its cell and reaching into the one above.
-    static func side(cell: CGFloat) -> CGFloat { cell * 1.3 / figure }
+    /// The sprite's square side for a map cell: the figure about 1.7 cells
+    /// tall, standing on its cell and reaching over the one above.
+    static func side(cell: CGFloat) -> CGFloat { cell * 1.7 / figure }
 
     /// The anchor that puts the feet a little below the cell's centre, so
     /// the node's position stays the cell's centre.
