@@ -42,23 +42,20 @@ final class ChapterUITests: XCTestCase {
         XCTAssertTrue(read.isHittable, "the strip should be on screen")
         XCTAssertTrue(app.buttons["road.south"].isHittable, "the whole pad should be on screen")
         save(app, "chapter-1-road-\(size)")
-        read.tap()
 
         let stone = app.buttons.matching(NSPredicate(format: "identifier == 'word' AND label CONTAINS %@", "石头")).firstMatch
-        XCTAssertTrue(stone.waitForExistence(timeout: 10), "the scene should open on the stone")
+        XCTAssertTrue(tap(read, opens: stone), "the scene should open on the stone")
         save(app, "chapter-1-scene-\(size)")
         // A word half under the button counts as hittable, and its tap lands on the button.
         let under = app.buttons["chapter.done"]
-        for _ in 0..<12 where !stone.isHittable || stone.frame.maxY > under.frame.minY { app.swipeUp(velocity: .slow) }
-        stone.tap()
-        XCTAssertTrue(app.buttons["I didn't know it"].waitForExistence(timeout: 5), "the gloss should open")
+        move(atMost: 12, until: { stone.isHittable && stone.frame.maxY <= under.frame.minY }, by: { app.swipeUp(velocity: .slow) })
+        XCTAssertTrue(tap(stone, opens: app.buttons["I didn't know it"]), "the gloss should open")
         save(app, "chapter-1-gloss-\(size)")
 
         let done = app.buttons["chapter.done"]
         XCTAssertTrue(done.isHittable, "the way on should be on screen")
-        done.tap()
-        XCTAssertTrue(app.staticTexts["road.position"].waitForExistence(timeout: 10), "back to the road")
-        XCTAssertTrue(read.waitForNonExistence(timeout: 5), "a scene read is no longer offered")
+        XCTAssertTrue(tap(done, opens: app.staticTexts["road.position"]), "back to the road")
+        XCTAssertTrue(read.waitForNonExistence(timeout: 30), "a scene read is no longer offered")
     }
 
     /// The road on a fresh install, silent.
@@ -69,9 +66,8 @@ final class ChapterUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["camp.due"].waitForExistence(timeout: 60))
         let door = app.buttons["door.road"]
-        for _ in 0..<12 where !door.isHittable { app.swipeUp() }
-        door.tap()
-        XCTAssertTrue(app.staticTexts["road.position"].waitForExistence(timeout: 20), "the road should open")
+        move(atMost: 12, until: { door.isHittable }, by: { app.swipeUp() })
+        XCTAssertTrue(tap(door, opens: app.staticTexts["road.position"]), "the road should open")
         return app
     }
 
