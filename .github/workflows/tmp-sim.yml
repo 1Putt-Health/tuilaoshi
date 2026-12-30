@@ -34,9 +34,10 @@ jobs:
           cd ios && xcodegen generate
           rc=0
           mkdir -p chapter && echo "<html></html>" > chapter/index.html
-          for device in "iPhone 17 Pro"; do
+          for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
             udid=$(xcrun simctl create chapter "$type")
+            ../scripts/quiet-simulator.sh "$udid"
             state "before $device"
             ( while sleep 30; do state "$device"; ps -Aceo pcpu,rss,comm -r | sed -n '2,7p' | sed 's/^/@@    /'; done ) & watch=$!
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
@@ -44,6 +45,7 @@ jobs:
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
             kill "$watch"
+            xcrun simctl boot "$udid" 2>/dev/null; xcrun simctl spawn "$udid" launchctl print-disabled system | grep -c "disabled" | sed "s/^/@@ services off: /" || true
             out="build/screens/$device"
             xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "$out" > /dev/null || true
             jq -r '.[].attachments[] | select(.suggestedHumanReadableName | startswith("App UI hierarchy")) | .exportedFileName' "$out/manifest.json" | while read -r f; do echo "@@ on screen when it failed"; cat "$out/$f"; done
