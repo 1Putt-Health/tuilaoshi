@@ -2,7 +2,7 @@
 
 Effective 29 December 2026.
 
-TuiLaoShi (推老师) is a Mandarin game for iPhone, iPad and Mac, made by Clint Johnson. This policy says what the game and its server (tuilaoshi.vercel.app) keep about you, and why.
+TuiLaoShi (推老师) is a Mandarin game for iPhone, iPad and Mac, made by Clint Johnson. This policy says what the game and its server (www.tuilaoshi.app) keep about you, and why.
 
 ## In short
 

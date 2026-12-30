@@ -32,7 +32,7 @@ func syncName() string {
 // the deployed one.
 const (
 	ServerEnv     = "TUILAOSHI_SERVER"
-	DefaultServer = "https://tuilaoshi.vercel.app"
+	DefaultServer = "https://www.tuilaoshi.app"
 )
 
 // serverURL is the server to pair with: TUILAOSHI_SERVER, else the deployed one.

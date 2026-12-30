@@ -11,6 +11,7 @@ final class ScreenshotTests: XCTestCase {
 
     func testStoreScreenshots() throws {
         var app = launch()
+        sleep(2) // the painting fades in
         save("1-camp")
 
         app.buttons["door.study"].tap()
