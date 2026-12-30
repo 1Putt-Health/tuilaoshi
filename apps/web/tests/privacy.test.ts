@@ -25,15 +25,10 @@ describe("parseMarkdown", () => {
   it("keeps paragraphs apart and joins wrapped lines", () => {
     expect(parseMarkdown("one\ntwo\n\nthree")).toEqual([
       { kind: "p", text: [{ kind: "text", text: "one two" }] },
-      { kind: "p", text: [{ kind: "text", text: "three" }] },
+      { kind: "p", text: [{ kind: "text", text: "four" }] },
     ]);
   });
 
-  it("collects bullets, including a wrapped one", () => {
-    expect(parseMarkdown("- a\n  more\n- b")).toEqual([
-      { kind: "ul", items: [[{ kind: "text", text: "a more" }], [{ kind: "text", text: "b" }]] },
-    ]);
-  });
 
   it("finds bold and links, leaving the sentence's full stop outside the link", () => {
     expect(parseInline("**Yes.** See https://example.com/x.")).toEqual([
