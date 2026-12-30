@@ -226,6 +226,9 @@ final class GlossCache {
 struct ChineseText: View {
     let text: String
     var size: CGFloat = 20
+    /// The text's words, where the engine has already glossed them (by
+    /// pinyin written for it); nil asks for them.
+    var glossed: [Reading.Token]?
     @Environment(Engine.self) private var engine
     @AppStorage(PinyinSetting.key) private var showPinyin = true
     @State private var tokens: [Reading.Token]?
@@ -255,7 +258,9 @@ struct ChineseText: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
-        .task(id: text) { tokens = await GlossCache.shared.tokens(text, engine) }
+        .task(id: text) {
+            if let glossed { tokens = glossed } else { tokens = await GlossCache.shared.tokens(text, engine) }
+        }
     }
 }
 

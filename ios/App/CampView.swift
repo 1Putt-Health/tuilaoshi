@@ -58,6 +58,8 @@ struct CampView: View {
             case .towns: TownListView()
             case .lookup: LookupView()
             case .radicals: RadicalsView()
+            case .festival: FestivalView()
+            case .log: JourneyLogView()
             }
         }
         .lookupDestinations()
@@ -116,6 +118,7 @@ struct CampView: View {
                         }
                         party(camp)
                         CampFightsPanel()
+                        MistSection(title: "见闻 Along the way") { door(.festival); door(.log) }
                         MistSection(title: "工具书 Reference") { door(.lookup); door(.radicals) }
                         ChecksPanel()
                         papers(camp)
@@ -470,7 +473,7 @@ private struct PlayChapter: View {
 
 /// The places camp leads to.
 enum Door: String, CaseIterable, Identifiable, Hashable {
-    case study, read, road, talk, towns, lookup, radicals
+    case study, read, road, talk, towns, lookup, radicals, festival, log
 
     var id: Self { self }
 
@@ -483,6 +486,8 @@ enum Door: String, CaseIterable, Identifiable, Hashable {
         case .towns: "城镇 Towns"
         case .lookup: "查 Look up"
         case .radicals: "部首 Radicals"
+        case .festival: "节日 Festivals"
+        case .log: "西游记 Journey log"
         }
     }
 
@@ -495,6 +500,8 @@ enum Door: String, CaseIterable, Identifiable, Hashable {
         case .towns: "The inn, the store, notices, riddles and errands"
         case .lookup: "Grammar, words and characters in the wiki, by Chinese, pinyin or English"
         case .radicals: "Radical families: what each means and the characters built from it"
+        case .festival: "The festival on now or next: its story, words and questions"
+        case .log: "The demons of the road west, and the stories unlocked"
         }
     }
 
@@ -507,6 +514,8 @@ enum Door: String, CaseIterable, Identifiable, Hashable {
         case .towns: "building.columns"
         case .lookup: "magnifyingglass"
         case .radicals: "square.grid.3x3"
+        case .festival: "sparkles"
+        case .log: "books.vertical"
         }
     }
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/therealsiege/tuilaoshi/internal/festivals"
 	"github.com/therealsiege/tuilaoshi/internal/ui"
 	"github.com/therealsiege/tuilaoshi/internal/wiki"
 )
@@ -14,12 +15,12 @@ func (m Model) View() string {
 	var b strings.Builder
 	b.WriteString(ui.TitleStyle.MarginBottom(0).Render("节日 Festivals") + "\n")
 	b.WriteString(ui.LoadError(m.loadErr))
-	if !m.ok {
+	if !m.visit.OK {
 		b.WriteString(ui.MutedStyle.Render("  No festival dates ahead: the calendar in festivals.yaml needs extending.") + "\n")
 		return b.String()
 	}
-	o := m.occ
-	if !m.on {
+	o := m.visit.Occ
+	if !m.visit.On {
 		days := o.DaysUntil(m.now())
 		m.para(&b, plain, fmt.Sprintf("Next: %s %s, %s · in %d %s", ui.ChineseStyle.Render(o.Name), o.English, o.Date.Format("2 Jan 2006"), days, plural(days, "day", "days")))
 		b.WriteString("\n")
@@ -36,8 +37,8 @@ func (m Model) View() string {
 		return strings.TrimSuffix(b.String(), "\n")
 	}
 	m.para(&b, plain, ui.WarningStyle.Render("Today:")+" "+ui.ChineseStyle.Bold(true).Render(o.Name+"快乐！")+" "+o.English)
-	if m.added > 0 {
-		m.para(&b, ui.SuccessStyle, fmt.Sprintf("%d festival words joined your reviews.", m.added))
+	if m.visit.Added > 0 {
+		m.para(&b, ui.SuccessStyle, fmt.Sprintf("%d festival words joined your reviews.", m.visit.Added))
 	}
 	b.WriteString("\n")
 	if m.asking >= 0 {
@@ -54,7 +55,7 @@ func (m Model) View() string {
 // dayView writes the festival day under head: its story, the English when
 // shown, the questions, its words if words is set, the note and the help.
 func (m Model) dayView(head string, words bool) string {
-	o := m.occ
+	o := m.visit.Occ
 	var b strings.Builder
 	b.WriteString(head)
 	for _, line := range strings.Split(strings.TrimSpace(o.Text), "\n") {
@@ -65,10 +66,10 @@ func (m Model) dayView(head string, words bool) string {
 		m.para(&b, ui.MutedStyle, strings.TrimSpace(o.TextEnglish))
 	}
 	b.WriteString("\n")
-	m.hang(&b, ui.SubtitleStyle.Render("Questions")+"  ", ui.MutedStyle, fmt.Sprintf("%d 铜钱 each; both: +%d 铜钱 +%d 元宝", QuestionPay, FestivalPay, FestivalIngots))
+	m.hang(&b, ui.SubtitleStyle.Render("Questions")+"  ", ui.MutedStyle, fmt.Sprintf("%d 铜钱 each; both: +%d 铜钱 +%d 元宝", festivals.QuestionPay, festivals.FestivalPay, festivals.FestivalIngots))
 	for i, q := range o.Questions {
 		status := ""
-		switch m.states[m.questID(i)] {
+		switch m.visit.State(i) {
 		case wiki.QuestDone:
 			status = ui.SuccessStyle.Render("  ✓")
 		case wiki.QuestLocked:
@@ -84,9 +85,9 @@ func (m Model) dayView(head string, words bool) string {
 		b.WriteString("\n")
 		m.para(&b, plain, ui.MutedStyle.Render("Words:")+" "+strings.Join(ws, " · "))
 	}
-	if m.note != "" {
+	if m.note.Text != "" {
 		b.WriteString("\n")
-		m.para(&b, m.noteStyle(), m.note)
+		m.para(&b, m.noteStyle(), m.note.Text)
 	}
 	b.WriteString("\n")
 	m.help(&b, "1-2 answer a question · e English · esc back")
@@ -94,9 +95,9 @@ func (m Model) dayView(head string, words bool) string {
 }
 
 func (m Model) questionView() string {
-	q := m.occ.Questions[m.asking]
+	q := m.visit.Occ.Questions[m.asking]
 	var b strings.Builder
-	for _, line := range strings.Split(strings.TrimSpace(m.occ.Text), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(m.visit.Occ.Text), "\n") {
 		m.para(&b, ui.MutedStyle, line)
 	}
 	b.WriteString("\n")
@@ -116,15 +117,15 @@ func (m Model) questionView() string {
 	case m.answered < 0:
 		m.help(&b, "1-4 answer · esc back")
 	case m.answered == m.right:
-		m.para(&b, ui.SuccessStyle, fmt.Sprintf("Right! +%d 铜钱", QuestionPay))
+		m.para(&b, ui.SuccessStyle, fmt.Sprintf("Right! +%d 铜钱", festivals.QuestionPay))
 		m.help(&b, "enter back")
 	default:
 		m.para(&b, ui.WarningStyle, "Not quite. Read it again and try tomorrow.")
 		m.help(&b, "enter back")
 	}
-	if m.note != "" {
+	if m.note.Text != "" {
 		b.WriteString("\n")
-		m.para(&b, m.noteStyle(), m.note)
+		m.para(&b, m.noteStyle(), m.note.Text)
 	}
 	return strings.TrimSuffix(b.String(), "\n")
 }
@@ -161,7 +162,7 @@ func (m Model) help(b *strings.Builder, text string) {
 
 // noteStyle colours the note: good news, or a warning.
 func (m Model) noteStyle() lipgloss.Style {
-	if m.noteGood {
+	if m.note.Good {
 		return ui.SuccessStyle
 	}
 	return ui.WarningStyle

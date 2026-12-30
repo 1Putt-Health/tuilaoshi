@@ -1,6 +1,8 @@
 - name: 混世魔王
+  pinyin: Hùnshì Mówáng
   english: Havoc Monster
   title: 混世魔王
+  title_pinyin: Hùnshì Mówáng
   title_eng: Demon King of Confusion
   origin: A demon of the Water-Belly Cave (水脏洞) on Kanyuan Mountain who raided Flower-Fruit Mountain and carried off its monkeys while Sun Wukong was away training under Master Subhuti.
   powers: Commands a horde of minor demons and wields a massive iron blade
@@ -13,8 +15,10 @@
     - '    |\/|'
     - '    /  \'
 - name: 斑斓虎
+  pinyin: Bānlán Hǔ
   english: Striped Tiger
   title: 斑斓猛虎
+  title_pinyin: bānlán měnghǔ
   title_eng: The Striped Tiger of Two Boundary Mountain
   origin: A great striped tiger that sprang out of the grass at the pilgrims below Two Boundary Mountain, just after Tang Sanzang freed Sun Wukong.
   powers: Pounces from the long grass with a roar that sends horses bolting
@@ -27,8 +31,10 @@
     - '  /|||||\'
     - ' (_|   |_)'
 - name: 白骨精
+  pinyin: Báigǔjīng
   english: White Bone Demon
   title: 尸魔
+  title_pinyin: shīmó
   title_eng: Corpse Demon
   origin: A skeleton demon who achieved sentience and shape-shifting powers after centuries of absorbing yin energy on White Tiger Ridge.
   powers: Transforms into three disguises — a young woman, an old woman, and an old man — to trick Tang Sanzang
@@ -42,8 +48,10 @@
     - '   /|+|\'
     - '    d  b'
 - name: 黄风怪
+  pinyin: Huángfēngguài
   english: Yellow Wind Demon
   title: 黄风大王
+  title_pinyin: Huángfēng Dàwáng
   title_eng: Great King of Yellow Wind
   origin: Originally a marten who lived beneath the lamp of Lingji Bodhisattva's temple and stole its lamp oil, then fled to Yellow Wind Ridge.
   powers: Commands devastating samadhi wind storms that blind and disorient opponents, even Sun Wukong
@@ -57,8 +65,10 @@
     - '   | W |'
     - '   ^   ^'
 - name: 黄袍怪
+  pinyin: Huángpáoguài
   english: Yellow Robe Demon
   title: 奎木狼
+  title_pinyin: Kuí Mù Láng
   title_eng: Star Spirit Kui Mu Lang
   origin: The Wood Wolf star spirit of the Kui constellation who fell to earth to live with his celestial lover Baihua, the princess of Baoxiang Kingdom.
   powers: Transforms Tang Sanzang into a tiger with dark magic and possesses tremendous combat skill as a celestial warrior
@@ -71,8 +81,10 @@
     - '   | ][ |'
     - '   _/  \_'
 - name: 金角大王
+  pinyin: Jīnjiǎo Dàwáng
   english: Gold Horn King
   title: 金角大王
+  title_pinyin: Jīnjiǎo Dàwáng
   title_eng: Great King Gold Horn
   origin: Originally a boy attendant who tended Laozi's golden brazier, sent to earth by Guanyin to test the pilgrims.
   powers: Possesses five magical treasures including the Purple Gold Red Gourd, the Jade Vase, and the Plantain Fan
@@ -86,8 +98,10 @@
     - '  |/|||\ |'
     - '   // \\'
 - name: 银角大王
+  pinyin: Yínjiǎo Dàwáng
   english: Silver Horn King
   title: 银角大王
+  title_pinyin: Yínjiǎo Dàwáng
   title_eng: Great King Silver Horn
   origin: The other boy attendant from Laozi's palace, partner to Gold Horn, equally armed with stolen celestial treasures.
   powers: Wields the Seven Star Sword and commands the magical rope that binds immortals, works in tandem with his brother
@@ -101,8 +115,10 @@
     - '  |/|||\|'
     - '   // \\'
 - name: 红孩儿
+  pinyin: Hóng Hái'ér
   english: Red Boy
   title: 圣婴大王
+  title_pinyin: Shèngyīng Dàwáng
   title_eng: Holy Infant King
   origin: Son of the Bull Demon King and Princess Iron Fan, raised in the volcanic Fire Cloud Cave where he mastered samadhi true fire.
   powers: Breathes samadhi true fire from his mouth and nostrils, which cannot be extinguished by ordinary water
@@ -116,8 +132,10 @@
     - '   | V |'
     - '   ^   ^'
 - name: 黑熊精
+  pinyin: Hēixióngjīng
   english: Black Bear Demon
   title: 黑风山主
+  title_pinyin: Hēifēng Shān zhǔ
   title_eng: Lord of Black Wind Mountain
   origin: A black bear who cultivated the Dao for centuries on Black Wind Mountain near the Guanyin Temple.
   powers: Immense physical strength, skilled in martial combat, and cunning enough to befriend corrupt monks
@@ -130,8 +148,10 @@
     - '  [| | |]'
     - '   _/ \_'
 - name: 青牛精
+  pinyin: qīngniújīng
   english: Green Bull Demon
   title: 独角兕大王
+  title_pinyin: Dújiǎo Sì Dàwáng
   title_eng: Great King Single-Horn Rhinoceros
   origin: Laozi's own blue-green bull mount that escaped the celestial stables and descended to earth as a demon king.
   powers: Possesses the Diamond Jade Bracelet (金刚琢) that absorbs and neutralizes all weapons, including Sun Wukong's staff
@@ -144,8 +164,10 @@
     - ' / |===| \'
     - '    || ||'
 - name: 蜘蛛精
+  pinyin: zhīzhūjīng
   english: Spider Demons
   title: 七情迷
+  title_pinyin: qīqíng mí
   title_eng: Seven Passions
   origin: Seven spider sisters who established themselves at Silk Cave (盘丝洞), each embodying one of the seven emotions.
   powers: Weave poisonous silk webs from their navels, transform into beautiful women, and ensnare victims with illusion and desire
@@ -159,8 +181,10 @@
     - ' \\    //'
     - '  \/()\/'
 - name: 蝎子精
+  pinyin: xiēzijīng
   english: Scorpion Demon
   title: 琵琶精
+  title_pinyin: pípájīng
   title_eng: Pipa Spirit
   origin: A scorpion spirit who once stung the Buddha himself when he was lecturing at the Thunder Monastery, then fled to Pipa Cave.
   powers: Her tail stinger is lethally venomous, powerful enough to wound even Buddha; she can transform into a beautiful woman
@@ -174,8 +198,10 @@
     - '  \\ ~ /'
     - '   \\|/=>'
 - name: 六耳猕猴
+  pinyin: Liù'ěr Míhóu
   english: Six-Eared Macaque
   title: 假悟空
+  title_pinyin: jiǎ Wùkōng
   title_eng: False Wukong
   origin: One of the four primates of chaos, a creature born from heaven and earth who can hear and know all things across the universe.
   powers: A perfect copy of Sun Wukong in appearance, power, and even his staff, indistinguishable by any spell or mirror
@@ -189,8 +215,10 @@
     - '  /|M|\'
     - '   d  b'
 - name: 牛魔王
+  pinyin: Niú Mówáng
   english: Bull Demon King
   title: 大力牛魔王
+  title_pinyin: Dàlì Niú Mówáng
   title_eng: Great Strength Bull Demon King
   origin: Once a sworn brother of Sun Wukong from their demon days, now the most powerful independent demon king, lord of Cuiyun Mountain.
   powers: Can transform into any shape, possesses enormous strength, rides iron chariots, and rivals Sun Wukong in raw combat power
@@ -204,8 +232,10 @@
     - '   /|  |\'
     - '  /_|  |_\'
 - name: 铁扇公主
+  pinyin: Tiěshàn Gōngzhǔ
   english: Princess Iron Fan
   title: 罗刹女
+  title_pinyin: Luóchànǚ
   title_eng: Rakshasi
   origin: Wife of the Bull Demon King and mother of Red Boy, she guards the palm-leaf fan at Palm Leaf Cave near the Flaming Mountains.
   powers: Wields the Plantain Fan (芭蕉扇) which can extinguish fire or create hurricanes with a single wave
@@ -219,8 +249,10 @@
     - '   \\_//'
     - '    )|('
 - name: 白鹿精
+  pinyin: báilùjīng
   english: White Deer Demon
   title: 比丘国国丈
+  title_pinyin: Bǐqiūguó guózhàng
   title_eng: Royal Father-in-law of Bhikku Kingdom
   origin: The mount of the Star of Longevity (寿星) who escaped and posed as a Daoist sage in the kingdom of Bhikku.
   powers: Convinced the king to harvest the hearts of 1,111 children to brew an immortality elixir
@@ -233,8 +265,10 @@
     - '   | || |'
     - '    \\||/'
 - name: 玉兔精
+  pinyin: yùtùjīng
   english: Jade Rabbit Demon
   title: 天竺假公主
+  title_pinyin: Tiānzhú jiǎ gōngzhǔ
   title_eng: False Princess of Tianzhu
   origin: Chang'e's jade rabbit who descended to earth to settle a karmic debt and impersonated the princess of the Tianzhu Kingdom.
   powers: Skilled in martial arts using a pestle weapon, shape-shifts into a perfect copy of the real princess
@@ -247,8 +281,10 @@
     - '     || ||'
     - '     *  *'
 - name: 金翅大鹏
+  pinyin: Jīnchì Dàpéng
   english: Golden-Winged Great Roc
   title: 大鹏金翅
+  title_pinyin: Dàpéng Jīnchì
   title_eng: Great Peng of Golden Wings
   origin: Born from a cosmic phoenix egg, he is the nephew of the Buddha and the fastest creature in all of creation.
   powers: Flies at inconceivable speed, possesses strength that overwhelms even Sun Wukong, and commands the demons of Lion Camel Ridge
@@ -262,8 +298,10 @@
     - ' \=\  ^  /=/'
     - '   \\===//'
 - name: 金鱼精
+  pinyin: jīnyújīng
   english: Goldfish Demon
   title: 灵感大王
+  title_pinyin: Línggǎn Dàwáng
   title_eng: Great King of Spiritual Touch
   origin: A goldfish that lived in the lotus pond of Guanyin's temple and achieved demon form by absorbing the light of moonlit scriptures.
   powers: Controls the waters of the Heaven-Reaching River, creates floods, and demands child sacrifices
@@ -276,8 +314,10 @@
     - '   \~~~~/>'
     - '    ``--'''
 - name: 黄眉怪
+  pinyin: Huángméiguài
   english: Yellow Brow Demon
   title: 黄眉大王
+  title_pinyin: Huángméi Dàwáng
   title_eng: Great King Yellow Brow
   origin: A page boy who served under Maitreya Buddha and stole his master's golden cymbals and human-skin bag before fleeing to earth.
   powers: Traps enemies in the human-skin bag and crushes them between the golden cymbals; created a false Buddhist paradise
@@ -291,8 +331,10 @@
     - '  |\\_//|'
     - '   \\|_|/'
 - name: 白毛鼠精
+  pinyin: báimáo shǔjīng
   english: White-Haired Rat Demon
   title: 半截观音
+  title_pinyin: Bànjié Guānyīn
   title_eng: Half-Length Guanyin
   origin: A rat spirit who once stole food from the Buddha's lamp and was spared execution by Li Jing, then posed as a kidnapped maiden in Pitfall Cave.
   powers: Transforms into a beautiful woman to seduce Tang Sanzang, and impersonates a half-bodied Guanyin shrine
@@ -305,8 +347,10 @@
     - '   /| |\'
     - '    ~  ~'
 - name: 九头虫
+  pinyin: Jiǔtóuchóng
   english: Nine-Headed Bug
   title: 九头驸马
+  title_pinyin: Jiǔtóu Fùmǎ
   title_eng: Nine-Headed Prince Consort
   origin: A nine-headed bird demon who married a dragon princess of Biyou Palace and stole the Buddha's relic from the Jinguang Temple.
   powers: Possesses nine heads that are nearly impossible to sever permanently, each capable of biting and spitting poison
@@ -320,8 +364,10 @@
     - '    /| |\'
     - '   / | | \'
 - name: 如来佛祖
+  pinyin: Rúlái Fózǔ
   english: Buddha
   title: 如来佛祖
+  title_pinyin: Rúlái Fózǔ
   title_eng: Tathagata Buddha
   origin: The supreme Buddha who trapped Sun Wukong under Five Elements Mountain and ordained the Journey to the West as a test of faith.
   powers: Infinite wisdom and cosmic power; his palm can become a mountain, his perception encompasses all universes

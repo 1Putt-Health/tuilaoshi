@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strconv"
 	"testing"
+
+	"github.com/therealsiege/tuilaoshi/internal/pinyin"
 )
 
 // The journey content files are validated as a whole, so a new demon, boss
@@ -55,6 +57,9 @@ func TestBestiaryEntriesAreComplete(t *testing.T) {
 		seen[d.Name] = true
 		if d.English == "" || d.Origin == "" || d.Powers == "" || d.Weakness == "" || d.Art == "" {
 			t.Errorf("demon %s is missing a field", d.Name)
+		}
+		if pinyin.ForHan(d.Name, d.Pinyin) == nil || pinyin.ForHan(d.Title, d.TitlePinyin) == nil {
+			t.Errorf("the pinyin of %s (%s) or %s (%s) isn't a syllable a character", d.Name, d.Pinyin, d.Title, d.TitlePinyin)
 		}
 		n, err := strconv.Atoi(firstNumber.FindString(d.Chapter))
 		if err != nil || n < 1 || n > 100 {

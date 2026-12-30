@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/therealsiege/tuilaoshi/internal/festivals"
 	"github.com/therealsiege/tuilaoshi/internal/wiki"
 )
 
@@ -43,7 +44,7 @@ func TestAnAnswerThatCantBeSavedIsAskedAgain(t *testing.T) {
 	}
 	restore()
 	m, _ = m.Update(right)
-	if w, err := m.store.Wallet(); err != nil || w.Tongqian != QuestionPay || !strings.Contains(m.View(), "Right!") {
+	if w, err := m.store.Wallet(); err != nil || w.Tongqian != festivals.QuestionPay || !strings.Contains(m.View(), "Right!") {
 		t.Errorf("answered again: purse %+v %v\n%s", w, err, m.View())
 	}
 }
@@ -52,13 +53,13 @@ func TestAnAnswerThatCantBeSavedIsAskedAgain(t *testing.T) {
 // saved pays it when the screen is next opened.
 func TestAnUnpaidFestivalPaysWhenOpened(t *testing.T) {
 	m := festivalOn(t, "2026-12-22")
-	for i := range m.occ.Questions {
-		if err := m.store.FinishQuest(m.questID(i), wiki.Wallet{}); err != nil {
+	for i := range m.visit.Occ.Questions {
+		if err := m.store.FinishQuest(m.visit.QuestID(i), wiki.Wallet{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	m = m.Refresh()
-	if w, err := m.store.Wallet(); err != nil || w.Tongqian != FestivalPay || w.Yuanbao != FestivalIngots || !m.claimed {
-		t.Errorf("reopened: purse %+v %v, claimed %v", w, err, m.claimed)
+	if w, err := m.store.Wallet(); err != nil || w.Tongqian != festivals.FestivalPay || w.Yuanbao != festivals.FestivalIngots || !m.visit.Claimed {
+		t.Errorf("reopened: purse %+v %v, claimed %v", w, err, m.visit.Claimed)
 	}
 }

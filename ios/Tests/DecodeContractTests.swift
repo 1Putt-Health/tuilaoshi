@@ -36,6 +36,9 @@ final class DecodeContractTests: XCTestCase {
         "campFights.inner.first", "campFights.nightmare", "road.crossing", "today.festival", "town.idiom",
         "town.quests[].beaten", "trail.foodLow", "trail.forewarned", "trail.party[].ill", "trail.sandalsWorn",
         "trail.waterLow",
+        // Before a question is opened, before it is answered, and with nothing to note.
+        "festival.asking", "festival.note", "festival.noteGood", "festivalAsking.asking.answered", "festivalAsking.asking.right",
+        "festivalAsking.note", "festivalAsking.noteGood", "festivalAnswered.note", "festivalAnswered.noteGood",
         // Not yet earned, met or put on.
         "collection.tabs[].sets[].members[].english", "collection.tabs[].sets[].members[].portrait",
         "collection.tabs[].sets[].more", "party.members[].scenes[].english", "party.members[].scenes[].title",
@@ -77,6 +80,10 @@ final class DecodeContractTests: XCTestCase {
             ("levelCheckAsking", { try await engine.startCheck() }),
             ("mockTest", { try await engine.mockTest() }),
             ("mockTestSitting", { try await engine.startMock(level: 4, audible: true, graded: false) }),
+            ("journeyLog", { try await engine.journeyLog() }),
+            ("festival", { try core.setFestivalDay("2026-12-22"); return try await engine.festival() }),
+            ("festivalAsking", { try await engine.festivalAsk(0) }),
+            ("festivalAnswered", { try await engine.festivalAnswer(0) }),
         ]
         for (name, read) in reads {
             do {

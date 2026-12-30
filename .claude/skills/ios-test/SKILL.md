@@ -73,6 +73,7 @@ UI tests set `app.launchArguments`; every test starts with
 | `-forge-sample` | the forge with sample items (Party.swift) |
 | `-signed-out` | starts signed out of the server (Account) |
 | `-boss-first` | every stage battle opens on its demon, past the soldiers; with -reach-stage 8 -open-tribulation, a boss's written question (mobile Core.BossFirst) |
+| `-festival-day YYYY-MM-DD` | the festivals screen takes that day as today, e.g. 2026-12-22 for the solstice (Engine.swift, Debug only) |
 | `-cut-off-sample` | a fixture screen for the cut-off check (CutOffSample.swift) |
 
 `grep -rn 'arguments.contains' ios/App` lists the current set.
