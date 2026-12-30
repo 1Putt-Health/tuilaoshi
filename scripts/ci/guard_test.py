@@ -10,6 +10,8 @@ from pathlib import Path
 import guard
 
 HERE = Path(__file__).resolve().parent
+# A line in ios/ui-tests-in-ci.txt: a plain Class or Class/testName (same pattern as the check in .github/workflows/ios.yml).
+SCREEN_LINE = re.compile(r'\A[A-Za-z_][A-Za-z0-9_]*(/test[A-Za-z0-9_]*)?\Z')
 
 
 def f(name, patch, status='modified', **more):
@@ -63,13 +65,21 @@ class Guard(unittest.TestCase):
         self.stops(f('ios/old.txt', None, 'renamed', previous_filename=s, changes=0), why='is now ios/old.txt')
         self.stops({'filename': s, 'status': 'modified', 'changes': 9000}, why='too much to read')
 
+    def test_a_screen_line_is_plain(self):
+        for ok in ('ChapterUITests', 'StudyUITests/testTheRoad', 'A_1'):
+            self.assertRegex(ok, SCREEN_LINE)
+        for bad in ('ChapterUITests\r', 'ChapterUITests\f', ' ChapterUITests', 'Chapter UITests', 'A/b', 'A/testX/y', '/testX', '1A'):
+            self.assertNotRegex(bad, SCREEN_LINE, repr(bad))
+
     def test_every_screen_test_named_exists(self):
         # Xcode runs nothing, and says nothing, for a name it doesn't know.
         root = HERE.parent.parent
         code = '\n'.join(p.read_text(encoding='utf8') for p in (root / 'ios/UITests').glob('*.swift'))
-        for name in (root / guard.SCREENS).read_text(encoding='utf8').splitlines():
+        # Split on \n only: splitlines() also drops a stray \r or \f, which ios.yml's `read` keeps.
+        for name in (root / guard.SCREENS).read_text(encoding='utf8').split('\n'):
             if not name or name.startswith('#'):
                 continue
+            self.assertRegex(name, SCREEN_LINE, f'{guard.SCREENS}: {name!r} is not a plain Class or Class/testName')
             cls, _, test = name.partition('/')
             body = re.search(rf'^(?:\w+ )*class {re.escape(cls)}\b.*?^}}', code, re.M | re.S)
             self.assertTrue(body, f'{guard.SCREENS}: no class {cls} in ios/UITests')
