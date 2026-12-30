@@ -8,6 +8,8 @@ import TuiLaoShiCore
 /// asks for that one step, and every terrain has its weather.
 @MainActor
 final class RoadSceneTests: XCTestCase {
+    private let cell = CGSize(width: 30, height: 45)
+
     private func firstRegion() throws -> RoadMap {
         let core = try CueCore.open()
         defer { try? core.close() }
@@ -20,10 +22,10 @@ final class RoadSceneTests: XCTestCase {
     func testThePilgrimStandsWhereTheEngineSays() throws {
         let map = try firstRegion()
         let scene = RoadScene(size: CGSize(width: 390, height: 400))
-        scene.show(map, cell: 30, pos: map.pos)
+        scene.show(map, cell: cell, pos: map.pos)
         XCTAssertEqual(scene.pilgrimAt, scene.point(map.pos))
         let east = RoadPoint(x: map.pos.x + 1, y: map.pos.y)
-        scene.show(map, cell: 30, pos: east)
+        scene.show(map, cell: cell, pos: east)
         scene.finishWalking()
         XCTAssertEqual(scene.pilgrimAt, scene.point(east))
     }
@@ -31,12 +33,12 @@ final class RoadSceneTests: XCTestCase {
     func testATapOrASwipeAsksForOneStep() throws {
         let map = try firstRegion()
         let scene = RoadScene(size: CGSize(width: 390, height: 400))
-        scene.show(map, cell: 30, pos: map.pos)
+        scene.show(map, cell: cell, pos: map.pos)
         var steps: [[Int]] = []
         scene.onStep = { steps.append([$0, $1]) }
         let here = scene.point(map.pos)
         scene.touched(from: here, to: here) // the pilgrim's own cell: no step
-        let south = CGPoint(x: here.x, y: here.y - 30)
+        let south = CGPoint(x: here.x, y: here.y - 45)
         scene.touched(from: south, to: south)
         scene.touched(from: here, to: CGPoint(x: here.x - 60, y: here.y + 5)) // a swipe west
         scene.touched(from: here, to: CGPoint(x: here.x + 3, y: here.y + 50)) // a swipe north
@@ -45,17 +47,28 @@ final class RoadSceneTests: XCTestCase {
         XCTAssertEqual(steps, [[0, 1], [-1, 0], [0, -1]])
     }
 
+    func testTheCameraKeepsToTheMapAndItsSky() throws {
+        let map = try firstRegion() // 46 by 13 cells: 1380 by 585 points here
+        let scene = RoadScene(size: CGSize(width: 390, height: 400))
+        scene.show(map, cell: cell, pos: map.pos, headroom: 60)
+        XCTAssertEqual(scene.sight(of: RoadPoint(x: 0, y: 12)), CGPoint(x: 195, y: 200), "the south-west corner")
+        XCTAssertEqual(scene.sight(of: RoadPoint(x: 45, y: 0)), CGPoint(x: 1380 - 195, y: 585 + 60 - 200), "the north-east corner")
+        let tall = RoadScene(size: CGSize(width: 390, height: 700))
+        tall.show(map, cell: cell, pos: map.pos, headroom: 60)
+        XCTAssertEqual(tall.sight(of: map.pos).y, 350, "with room for all of it, the map stands on the scene's foot")
+    }
+
     func testTangsengWalksTheWayHeSteps() throws {
         let map = try firstRegion()
         let scene = RoadScene(size: CGSize(width: 390, height: 400))
-        scene.show(map, cell: 30, pos: map.pos)
+        scene.show(map, cell: cell, pos: map.pos)
         XCTAssertTrue(scene.drawsTheWalk, "the Pilgrim sprite atlas is in the app")
         XCTAssertEqual(scene.facing, .down)
         let steps: [(Int, Int, PilgrimWalk.Facing)] = [(1, 0, .right), (0, -1, .up), (-1, 0, .left), (0, 1, .down)]
         var at = map.pos
         for (dx, dy, way) in steps {
             at = RoadPoint(x: at.x + dx, y: at.y + dy)
-            scene.show(map, cell: 30, pos: at)
+            scene.show(map, cell: cell, pos: at)
             scene.finishWalking()
             XCTAssertEqual(scene.facing, way)
             XCTAssertEqual(scene.pilgrimAt, scene.point(at))
@@ -78,8 +91,8 @@ final class RoadSceneTests: XCTestCase {
         defer { Motion.reducedForTests = nil }
         let map = try firstRegion()
         let scene = RoadScene(size: CGSize(width: 390, height: 400))
-        scene.show(map, cell: 30, pos: map.pos)
-        scene.show(map, cell: 30, pos: RoadPoint(x: map.pos.x - 1, y: map.pos.y))
+        scene.show(map, cell: cell, pos: map.pos)
+        scene.show(map, cell: cell, pos: RoadPoint(x: map.pos.x - 1, y: map.pos.y))
         XCTAssertEqual(scene.facing, .left)
     }
 
