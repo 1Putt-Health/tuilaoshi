@@ -134,8 +134,8 @@ struct MistRow: View {
                     Text(detail).font(.caption).foregroundStyle(Theme.soft)
                 }
                 .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true) // or a long page cuts a line short
-                Spacer(minLength: 8)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading) // one width, measured and drawn, or a line is cut short
                 if let status { Text(status).font(.caption.weight(.semibold)).foregroundStyle(done ? Theme.deepJade : Theme.deepOchre) }
                 if leads { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.soft).accessibilityHidden(true) }
             }

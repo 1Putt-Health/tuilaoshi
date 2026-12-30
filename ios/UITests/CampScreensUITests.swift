@@ -69,7 +69,7 @@ final class CampScreensUITests: XCTestCase {
         let page = app.scrollViews.firstMatch
         page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
-                   withVelocity: .slow, thenHoldForDuration: 0.2)
+                   withVelocity: .default, thenHoldForDuration: 0.1)
     }
 
     private func save(_ app: XCUIApplication, _ name: String) {

@@ -84,6 +84,9 @@ struct CampView: View {
 
     private func page(_ camp: Camp, height: CGFloat) -> some View {
         let large = typeSize.isAccessibilitySize
+        // On a small phone the page starts higher, for the 3D game's door to
+        // clear the tiles at the foot.
+        let gap = large ? height * 0.2 : min(height * 0.43, playChapter == nil ? height : max(height * 0.3, height - 376))
         return VStack(spacing: 0) {
             ScrollView {
                 ZStack(alignment: .top) {
@@ -106,7 +109,7 @@ struct CampView: View {
                         papers(camp)
                         ProgressSection()
                     }
-                    .onMist(gap: height * (large ? 0.2 : 0.43))
+                    .onMist(gap: gap)
                     if !large { chips(camp).padding(.horizontal, 20).padding(.top, 12) }
                 }
             }
@@ -322,7 +325,7 @@ private struct TodayPanel: View {
             HStack {
                 ProgressView(value: Double(min(today.reviewed, today.dailyGoal)), total: Double(max(today.dailyGoal, 1)))
                     .tint(Theme.deepJade)
-                Text("\(today.reviewed)/\(today.dailyGoal) reviewed").font(.footnote.monospacedDigit())
+                Text("\(today.reviewed)/\(today.dailyGoal) reviewed").font(.footnote.monospacedDigit()).fixedSize()
             }
             if today.reviewed > 0 {
                 Text("\(today.correct * 100 / today.reviewed)% right").font(.footnote).foregroundStyle(Theme.soft)
@@ -331,8 +334,9 @@ private struct TodayPanel: View {
                 HStack(alignment: .firstTextBaseline) {
                     Image(systemName: b.done ? "checkmark.circle.fill" : "circle").foregroundStyle(b.done ? Theme.deepJade : Theme.soft)
                     Text(b.text).font(.subheadline)
-                    Spacer()
-                    Text(b.done ? "+\(b.pay) 铜钱" : "\(b.have)/\(b.target)").font(.caption.monospacedDigit()).foregroundStyle(Theme.soft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(b.done ? "+\(b.pay) 铜钱" : "\(b.have)/\(b.target)").font(.caption.monospacedDigit()).foregroundStyle(Theme.soft).fixedSize()
                 }
             }
             Text(today.shields > 0 ? "All three bounties earn a streak shield · \(today.shields) held" : "All three bounties earn a streak shield")
