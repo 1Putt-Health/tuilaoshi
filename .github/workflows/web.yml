@@ -1,7 +1,7 @@
 name: Web
 
-# The website (apps/site) and the server (apps/web). ci.yml calls it when a
-# change touches them.
+# The website and the server, one app (apps/web). ci.yml calls it when a
+# change touches it.
 on:
   workflow_call:
 
@@ -34,7 +34,7 @@ jobs:
       # The build above needs no database, but Vercel's does: it migrates
       # first. This is Vercel's own command, on an empty database and then on
       # one already migrated, then the store's tests against Postgres.
-      - name: The server as Vercel builds it
+      - name: The app as Vercel builds it
         env:
           DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
           TEST_DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
@@ -43,14 +43,11 @@ jobs:
           npm run vercel-build -w tuilaoshi-web
           npm test -w tuilaoshi-web -- tests/store.test.ts
 
-      - name: Start both and ask them what a phone would
+      - name: Start it and ask it what a phone would
         env:
           DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
           SESSION_SECRET: only-for-this-check-only-for-this-check
         run: |
           npm start -w tuilaoshi-web -- -p 4001 &
-          npm start -w tuilaoshi-site -- -p 4002 &
-          for port in 4001 4002; do
-            curl -s -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused "http://localhost:$port/"
-          done
-          scripts/check-live.sh http://localhost:4001 http://localhost:4002
+          curl -s -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:4001/
+          scripts/check-live.sh http://localhost:4001

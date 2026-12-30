@@ -46,7 +46,7 @@ Errors are `{error}` with the status code. Tokens last a year.
 
 ## Workspace
 
-This folder is an npm workspace run by Turborepo from the repo root; `npm ci` there installs it. `apps/site` is the website's old home, and goes away next. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
+This folder is an npm workspace run by Turborepo from the repo root; `npm ci` there installs it. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
 
 ## Run
 
