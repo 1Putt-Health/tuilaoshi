@@ -7,8 +7,8 @@ lets one such pull request through.
   guard.py FILES.json [LABEL ...]
 
 FILES.json is GitHub's list of the pull request's files, with their patches.
-The workflow runs master's copy of this file, so a pull request can't edit the
-guard that judges it.
+The workflow runs master's copy of this file, so a pull request that edits it
+is judged by the old one.
 """
 import json
 import re
