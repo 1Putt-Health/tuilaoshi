@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [now, alone]
+        arm: [one, two]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -21,12 +21,6 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
           brew install xcodegen
       - run: make ios-core
-      - name: Unit tests
-        run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          cd ios && xcodegen generate && xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-            -destination "id=$udid" -only-testing:TuiLaoShiTests -derivedDataPath DerivedData -quiet \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
       - name: Screens
         env:
           ARM: ${{ matrix.arm }}
@@ -37,14 +31,12 @@ jobs:
           sysctl hw.ncpu hw.memsize
           state "after the unit tests"
           xcrun simctl list devices booted
-          cd ios
+          cd ios && xcodegen generate
           rc=0
           mkdir -p chapter && echo "<html></html>" > chapter/index.html
-          for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
+          for device in "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
-            if [ "$ARM" = alone ]; then xcrun simctl shutdown all; fi
             udid=$(xcrun simctl create chapter "$type")
-            if [ "$ARM" = alone ]; then xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" | tail -1; fi
             state "before $device"
             ( while sleep 30; do state "$device"; ps -Aceo pcpu,rss,comm -r | sed -n '2,7p' | sed 's/^/@@    /'; done ) & watch=$!
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
