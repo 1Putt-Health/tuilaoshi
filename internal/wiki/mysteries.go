@@ -40,8 +40,7 @@ func (s *Store) SettleMysteryWith(town string, now time.Time, st Settlement) err
 		rec.Mysteries = map[string]string{}
 	}
 	rec.Mysteries[town] = now.Format(dateFmt)
-	rec.Coins.Tongqian += st.Pay.Tongqian
-	rec.Coins.Yuanbao += st.Pay.Yuanbao
+	rec.payOnce(now.Format(dateFmt), "mystery/"+town, st.Pay)
 	if st.Deed != nil {
 		rec.Deeds = append(rec.Deeds, *st.Deed)
 	}

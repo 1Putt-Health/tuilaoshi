@@ -30,6 +30,8 @@ import (
 type Purse struct {
 	Base    Wallet                 `yaml:"base,omitempty"`
 	Devices map[string]PurseTotals `yaml:"devices,omitempty"`
+	// Paid is the rewards paid once, by day and device (payonce.go).
+	Paid map[string]map[string]PaidOnce `yaml:"paid,omitempty"`
 }
 
 // PurseTotals is what one device has earned and spent in a purse.
@@ -52,7 +54,7 @@ func (p *Purse) sum() Wallet {
 // device. The receiver isn't changed.
 func (p *Purse) account(device string, coins Wallet) *Purse {
 	have := p.sum()
-	out := &Purse{Base: p.Base, Devices: maps.Clone(p.Devices)}
+	out := &Purse{Base: p.Base, Devices: maps.Clone(p.Devices), Paid: p.Paid}
 	if out.Devices == nil {
 		out.Devices = map[string]PurseTotals{}
 	}
@@ -83,16 +85,18 @@ func ledgerOf(rec journeyRecord) *Purse {
 // mergePurses keeps each device's larger totals. Two bases (each device's
 // purse from before the ledger) keep the larger, so a fresh device's empty
 // purse never wipes the other's; a sync may count coins twice while an old
-// build is still saving the journey, but never loses any.
+// build is still saving the journey, but never loses any. A reward paid
+// once that both were paid is taken back once (payonce.go).
 func mergePurses(a, b *Purse) *Purse {
 	out := &Purse{Base: maxWallet(a.Base, b.Base), Devices: maps.Clone(a.Devices)}
-	if out.Devices == nil && len(b.Devices) > 0 {
+	if out.Devices == nil {
 		out.Devices = map[string]PurseTotals{}
 	}
 	for id, t := range b.Devices {
 		o := out.Devices[id]
 		out.Devices[id] = PurseTotals{Earned: maxWallet(o.Earned, t.Earned), Spent: maxWallet(o.Spent, t.Spent)}
 	}
+	out.Paid = mergePaid(a.Paid, b.Paid, out.Devices)
 	return out
 }
 
