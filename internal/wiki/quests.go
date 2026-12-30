@@ -40,8 +40,7 @@ func (s *Store) FinishQuest(id string, reward Wallet) error {
 	}
 	rec.QuestsDone = append(rec.QuestsDone, id)
 	delete(rec.QuestsLocked, id)
-	rec.Coins.Tongqian += reward.Tongqian
-	rec.Coins.Yuanbao += reward.Yuanbao
+	rec.payOnce(everDay, "quest/"+id, reward)
 	return s.writeJourney(rec)
 }
 
@@ -75,8 +74,7 @@ func (s *Store) OpenStone(town string, reward Wallet) error {
 		return err
 	}
 	rec.Stones = append(rec.Stones, town)
-	rec.Coins.Tongqian += reward.Tongqian
-	rec.Coins.Yuanbao += reward.Yuanbao
+	rec.payOnce(everDay, "stone/"+town, reward)
 	return s.writeJourney(rec)
 }
 

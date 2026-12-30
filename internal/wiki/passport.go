@@ -19,7 +19,6 @@ func (s *Store) Stamp(town string, pay Wallet) error {
 		return err
 	}
 	rec.Stamps = append(rec.Stamps, town)
-	rec.Coins.Tongqian += pay.Tongqian
-	rec.Coins.Yuanbao += pay.Yuanbao
+	rec.payOnce(everDay, "stamp/"+town, pay)
 	return s.writeJourney(rec)
 }

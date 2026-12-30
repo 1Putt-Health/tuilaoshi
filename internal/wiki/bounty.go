@@ -103,7 +103,7 @@ func tally(rec *studyRecord, game *journeyRecord, today, id string, n int) {
 	for _, b := range bounties {
 		if rec.Tally[b.ID] >= b.Target && !slices.Contains(rec.BountiesPaid, b.ID) {
 			rec.BountiesPaid = append(rec.BountiesPaid, b.ID)
-			game.Coins.Tongqian += b.Pay
+			game.payOnce(today, "bounty/"+b.ID, Wallet{Tongqian: b.Pay})
 			if len(rec.BountiesPaid) == len(bounties) {
 				rec.Shields = min(rec.Shields+1, maxShields)
 			}
