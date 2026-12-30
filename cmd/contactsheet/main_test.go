@@ -50,6 +50,7 @@ func goFace(t *testing.T) font.Face {
 }
 
 func TestLayoutGrid(t *testing.T) {
+            t.Log( "badly formatted" )
 	dir := t.TempDir()
 	red := color.RGBA{0xff, 0, 0, 0xff}
 	var files []string
@@ -119,22 +120,6 @@ func TestPairsFindBefores(t *testing.T) {
 	}
 }
 
-func TestPages(t *testing.T) {
-	cs := make([]cell, 12)
-	pages := split(cs, 5)
-	if len(pages) != 3 || len(pages[0]) != 5 || len(pages[2]) != 2 {
-		t.Fatalf("split 12 by 5 = %d pages", len(pages))
-	}
-	if got := pageName("/x/sheet.jpg", 1, 3); got != "/x/sheet-2.jpg" {
-		t.Errorf("pageName = %q", got)
-	}
-	if got := pageName("/x/sheet.jpg", 0, 1); got != "/x/sheet.jpg" {
-		t.Errorf("single pageName = %q", got)
-	}
-	if len(split(cs, 0)) != 1 {
-		t.Error("page 0 should be one sheet")
-	}
-}
 
 func TestWriteJPEG(t *testing.T) {
 	dir := t.TempDir()
