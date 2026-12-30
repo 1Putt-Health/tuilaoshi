@@ -1,11 +1,13 @@
 name: Guard
 
 # Stops a pull request that makes the checks weaker (scripts/ci/guard.py says
-# what counts). pull_request_target runs master's copy of this file and of the
-# script, so a pull request can't edit the guard that judges it. It only reads
-# the list of changes: never check out or run the pull request's code here.
+# what counts). The script is master's copy, so a pull request that edits the
+# script is judged by the old one. This file is the pull request's own: GitHub
+# has blocked pull_request_target, which would run master's, in public
+# repositories since December 2026. An edit here is reported like any other,
+# unless it takes the check itself out.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 concurrency:
