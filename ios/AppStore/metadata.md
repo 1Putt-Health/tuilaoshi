@@ -63,12 +63,12 @@ All three have to answer before submitting (apps/site/README.md, "Going live").
 
 ## Categories
 
-- Primary: Education
-- Secondary: Games, subcategory Educational (with Role Playing as a second games subcategory if App Store Connect offers it)
+- Primary: Games, subcategories Adventure and Role Playing
+- Secondary: Education
 
 ## Copyright
 
-2026 Clint Johnson
+2026 1PUTTHEALTH LLC
 
 ## Age rating: proposed 13+
 
