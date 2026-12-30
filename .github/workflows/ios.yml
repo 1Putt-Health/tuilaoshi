@@ -16,8 +16,16 @@ jobs:
     runs-on: macos-26
     strategy:
       fail-fast: false
+      # A runner has three processors and 7 GB, which one new simulator's own
+      # first start all but fills: a second on the same machine swaps, takes
+      # seconds over a look at the screen and loses taps. So each iPhone the
+      # screens are tested on has a machine to itself, and the unit tests go
+      # with one of them.
       matrix:
-        configuration: [Debug, Release]
+        include:
+          - { configuration: Debug, device: "iPhone SE (3rd generation)", unit: true }
+          - { configuration: Debug, device: "iPhone 17 Pro" }
+          - { configuration: Release }
 
     steps:
       - uses: actions/checkout@v4
@@ -46,8 +54,8 @@ jobs:
       # Signed to run locally (ad hoc, no team): unsigned, the simulator's
       # Keychain refuses the app, and the account tests need it. Not -quiet:
       # quiet, a failing test is named but its message isn't shown.
-      - name: Unit tests (Debug only)
-        if: matrix.configuration == 'Debug'
+      - name: Unit tests (with one device only)
+        if: matrix.unit
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "simulator $udid"
@@ -60,28 +68,27 @@ jobs:
       # smallest and a usual iPhone. An empty page stands in for the 3D game,
       # so that camp shows its door as in a release. The other UI tests stay local (scripts/sim-test.sh).
       - name: Camp and chapter 1 on screen (Debug only)
-        if: matrix.configuration == 'Debug'
+        if: matrix.device
+        env:
+          DEVICE: ${{ matrix.device }}
         run: |
           cd ios
           rc=0
           mkdir -p chapter && echo "<html></html>" > chapter/index.html
-          for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
-            type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
-            udid=$(xcrun simctl create chapter "$type")
-            xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-              -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/ChapterUITests \
-              -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
-              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
-            xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "build/screens/$device" || true
-            xcrun simctl delete "$udid"
-          done
+          type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$DEVICE" '.devicetypes[] | select(.name == $n) | .identifier')
+          udid=$(xcrun simctl create chapter "$type")
+          xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
+            -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/ChapterUITests \
+            -derivedDataPath DerivedData -resultBundlePath "build/$DEVICE.xcresult" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
+          xcrun xcresulttool export attachments --path "build/$DEVICE.xcresult" --output-path "build/screens/$DEVICE" || true
           exit $rc
 
       - name: Keep the screenshots
-        if: matrix.configuration == 'Debug' && !cancelled()
+        if: matrix.device && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: chapter-1-screens
+          name: chapter-1-screens, ${{ matrix.device }}
           path: ios/build/screens
           if-no-files-found: ignore
           retention-days: 14
