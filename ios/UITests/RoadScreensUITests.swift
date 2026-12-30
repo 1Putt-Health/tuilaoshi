@@ -1,24 +1,10 @@
 import XCTest
 
-/// The road looked at: its painting with the pad under it, a later region,
-/// a crossing's sheet, the grammar gate and the largest text size, each
-/// kept as a screenshot; and a swipe either way walks instead of leaving.
+/// The road looked at: a later region, the lair, the grammar gate and the
+/// largest text size, each kept as a screenshot. ChapterUITests holds the
+/// fresh road and its swipes.
 @MainActor
 final class RoadScreensUITests: XCTestCase {
-    func testASwipeWalksEitherWay() throws {
-        let app = road(["-fresh-progress"])
-        save(app, "road-fresh")
-        let position = app.staticTexts["road.position"], map = app.descendants(matching: .any)["road.map"].firstMatch
-        XCTAssertEqual(position.label, "Position 44, 6")
-        // iOS 26 takes a swipe right anywhere as the way back, unless the
-        // road keeps it.
-        map.swipeLeft()
-        expect(position, "Position 43, 6")
-        map.swipeRight()
-        expect(position, "Position 44, 6")
-        XCTAssertTrue(app.buttons["road.west"].isHittable, "still on the road")
-    }
-
     func testALaterRegion() throws {
         let app = road(["-fresh-progress", "-reach-stage", "20"])
         for _ in 0..<4 { app.buttons["road.west"].tap() }
@@ -54,10 +40,6 @@ final class RoadScreensUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["road.position"].waitForExistence(timeout: 20), "the road should open")
         sleep(1) // the push settles
         return app
-    }
-
-    private func expect(_ position: XCUIElement, _ label: String) {
-        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: position)], timeout: 5)
     }
 
     private func save(_ app: XCUIApplication, _ name: String) {

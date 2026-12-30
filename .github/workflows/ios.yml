@@ -56,10 +56,10 @@ jobs:
             -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 
-      # The first screens a new player meets, camp, the road and chapter 1, on the
+      # The first screens a new player meets, camp and chapter 1, on the
       # smallest and a usual iPhone. An empty page stands in for the 3D game,
       # so that camp shows its door as in a release. The other UI tests stay local (scripts/sim-test.sh).
-      - name: Camp, the road and chapter 1 on screen (Debug only)
+      - name: Camp and chapter 1 on screen (Debug only)
         if: matrix.configuration == 'Debug'
         run: |
           cd ios
@@ -68,9 +68,8 @@ jobs:
           for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
             udid=$(xcrun simctl create chapter "$type")
-            case "$device" in *SE*) xcrun simctl boot "$udid"; xcrun simctl ui "$udid" appearance dark;; esac
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-              -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/RoadScreensUITests -only-testing:TuiLaoShiUITests/StudyUITests/testTheRoadIsWalkedAStepAtATime -only-testing:TuiLaoShiUITests/StudyUITests/testTheFirstRegionsRiverIsCrossed -only-testing:TuiLaoShiUITests/StudyUITests/testTheLairsGrammarGateIsLaidInTiles -only-testing:TuiLaoShiUITests/BattleUITests -only-testing:TuiLaoShiUITests/BattleTextSizeUITests -only-testing:TuiLaoShiUITests/LoadFailedUITests -only-testing:TuiLaoShiUITests/TownScreensUITests/testChangAnAndItsScreens -only-testing:TuiLaoShiUITests/ChapterUITests \
+              -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/ChapterUITests \
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
             xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "build/screens/$device" || true
@@ -82,7 +81,7 @@ jobs:
         if: matrix.configuration == 'Debug' && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: road-screens
+          name: chapter-1-screens
           path: ios/build/screens
           if-no-files-found: ignore
           retention-days: 14
