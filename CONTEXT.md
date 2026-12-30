@@ -107,7 +107,7 @@ Words with more than one sense:
 
 - **Grader**: grades Chinese 0–2 against criteria, with feedback (`claude.Client.GradeWriting`).
 - **Server**: `/api/claude`. Signed-in devices reach Claude through it with a session token;
-  the app never holds a key (internal/claude/server.go, web/app/api/claude).
+  the app never holds a key (internal/claude/server.go, apps/web/app/api/claude).
 - **Cap**: the daily limit on Claude calls (the learner's `claude_cap`; `CLAUDE_DAILY_CAP` on the
   server). **Invited-only**: Claude and course content are for allow-listed accounts.
   **Offline**: answers checked locally against the card (`LocalGrade`).

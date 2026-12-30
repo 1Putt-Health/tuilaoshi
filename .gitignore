@@ -56,3 +56,6 @@ ios/build/
 ios/chapter/
 ios/*.xcodeproj/
 ios/DerivedData/
+
+# Python
+__pycache__/

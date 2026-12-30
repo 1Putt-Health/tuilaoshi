@@ -33,7 +33,7 @@ const (
 // that day, different across towns and days.
 func RiddleFor(town, day string, n int) Riddle {
 	h := fnv.New32a()
-	_, _ = h.Write([]byte(town + day)) //nolint:errcheck // hash writes don't fail
+	_, _ = h.Write([]byte(town + day)) // hash writes don't fail
 	all := content.Riddles
 	return all[(int(h.Sum32()%uint32(len(all)))+n)%len(all)]
 }

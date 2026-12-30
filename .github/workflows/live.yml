@@ -1,0 +1,33 @@
+name: Live
+
+# Is what players use working? After every merge it waits for Vercel to deploy,
+# then asks the server and the website the questions a phone would; and again
+# every six hours. A failed run emails whoever merged. On 2026-12-29 the server
+# was down for hours after a deployment failed, and nothing said so.
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Did Vercel deploy it?
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/deployed.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+      - name: Do the server and the website answer?
+        if: ${{ !cancelled() }}
+        run: scripts/check-live.sh

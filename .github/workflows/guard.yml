@@ -1,0 +1,36 @@
+name: Guard
+
+# Stops a pull request that makes the checks weaker (scripts/ci/guard.py says
+# what counts). pull_request_target runs master's copy of this file and of the
+# script, so a pull request can't edit the guard that judges it. It only reads
+# the list of changes: never check out or run the pull request's code here.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - name: Are the checks as strong as before?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" | jq 'add // []' > "$RUNNER_TEMP/files.json"
+          mapfile -t labels < <(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')
+          python3 -I scripts/ci/guard.py "$RUNNER_TEMP/files.json" "${labels[@]}"

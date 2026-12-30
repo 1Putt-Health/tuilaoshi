@@ -35,9 +35,7 @@ Errors are `{error}` with the status code. Tokens last a year.
 
 ## Workspace
 
-This folder and the website (`apps/site`, tuilaoshi.app) are npm workspaces run by Turborepo from the repo root; `npm ci` there installs both. To add or change a package, use npm 11 (`npx npm@11 install ... -w web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
-
-`web/package-lock.json` is here only for a deploy made from this folder alone. If you change this app's packages, make it again from a copy of `package.json` outside the repo. It can go once the Vercel project builds from the whole repository.
+This folder and the website (`apps/site`, tuilaoshi.app) are npm workspaces run by Turborepo from the repo root; `npm ci` there installs both. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
 
 ## Run
 
@@ -59,9 +57,9 @@ To run the store tests against Postgres as well, give them a throwaway database 
 
 ## Deploy (Vercel + Neon)
 
-1. Create a Vercel project with root directory `web/`, and add a Neon Postgres database. It sets `DATABASE_URL`; use the pooled URL.
+1. Create a Vercel project from this repository with Root Directory `apps/web` (it is 1putt/tuilaoshi, and must keep the address tuilaoshi.vercel.app, which the app has built in), and add a Neon Postgres database. It sets `DATABASE_URL`; use the pooled URL.
 2. Set the variables in `.env.example` in the project's environment settings. `SESSION_SECRET` should be 32+ random characters, for example from `openssl rand -base64 48`.
 3. Migrations run on every Vercel build (`vercel-build`), so the database is ready when the server is; they are safe to repeat. To run them by hand: `DATABASE_URL=... npm run migrate`.
-4. Deploy: `vercel deploy --prod` from `web/` (the project is 1putt/tuilaoshi).
+4. A push to master deploys it. Other branches get no preview deployment (`vercel.json`), since the variables are set for Production only.
 
 Vercel caps request bodies at 4.5 MB, so `SYNC_MAX_BYTES` defaults to 4,000,000.

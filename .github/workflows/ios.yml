@@ -2,13 +2,12 @@ name: iOS build
 
 # Builds the iPhone app, Debug and Release, with signing off, so a Swift
 # compile error or a Release-only break (code behind #if DEBUG) shows on
-# the pull request. Runs only when the app or its engine can change.
+# the pull request. ci.yml calls it when the app or its engine can change.
 on:
-  push:
-    branches: [master]
-    paths: ["ios/**", "mobile/**", "internal/**", "go.mod", "go.sum", ".github/workflows/ios.yml"]
-  pull_request:
-    paths: ["ios/**", "mobile/**", "internal/**", "go.mod", "go.sum", ".github/workflows/ios.yml"]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   build:

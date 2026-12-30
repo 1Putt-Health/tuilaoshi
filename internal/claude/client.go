@@ -139,7 +139,7 @@ func (c *Client) ChatAs(ctx context.Context, system string, history []ChatMessag
 }
 
 // The most of a talk sent with a message, inside what the game's server
-// takes (200 messages and 400,000 characters; see web/lib/claude.ts).
+// takes (200 messages and 400,000 characters; see apps/web/lib/claude.ts).
 const (
 	talkMessages = 180
 	talkChars    = 200_000
