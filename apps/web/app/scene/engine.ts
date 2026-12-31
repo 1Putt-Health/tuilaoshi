@@ -49,25 +49,34 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.autoClear = false;
   renderer.setScissorTest(true);
-  const small = matchMedia("(max-width: 760px)").matches;
+  const small = Math.min(screen.width, screen.height) <= 760; // a phone, not a narrow window
+  preferLarge(false);
   const hero = new Hero();
   const word = new Place(small ? 500 : 900);
   const road = new Place(small ? 500 : 900);
 
   let stopped = false;
+  let arrived = false;
+  const sharpen = () => void hero.sharpen().catch(() => {}); // the smaller one stays
   let frame = 0;
-  // As sharp as the screen, up to 9 million pixels.
-  const full = Math.min(devicePixelRatio || 1, small ? 1.75 : 2, Math.max(1, Math.sqrt(9e6 / (innerWidth * innerHeight))));
-  const least = small ? 0.75 : Math.min(1, full);
-  let sharp = full;
-  const large = !small && Math.max(innerWidth, innerHeight * 1.5) * full > 1700 && renderer.capabilities.maxTextureSize >= 4096;
-  preferLarge(large);
-  let [w, h] = [0, 0];
+  let [w, h, ratio] = [0, 0, 0];
+  let [sharp, least, large] = [1, 1, false];
   const size = () => {
     // The canvas is as tall as the screen ever gets, so a phone's address bar can come and go.
-    const [nw, nh] = [canvas.clientWidth, canvas.clientHeight];
-    if (nw === w && nh === h) return;
-    [w, h] = [nw, nh];
+    const [nw, nh, nr] = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1];
+    if (nw === w && nh === h && nr === ratio) return;
+    [w, h, ratio] = [nw, nh, nr];
+    // As sharp as the screen, up to 9 million pixels.
+    sharp = Math.min(ratio, small ? 1.75 : 2, Math.max(1, Math.sqrt(9e6 / Math.max(1, w * h))));
+    least = small ? 0.75 : Math.min(1, sharp);
+    if (!large && !small && Math.max(w, h * 1.5) * sharp > 1700 && renderer.capabilities.maxTextureSize >= 4096) {
+      large = true;
+      preferLarge(true);
+      if (arrived) sharpen();
+    }
+    fit();
+  };
+  const fit = () => {
     renderer.setPixelRatio(sharp);
     renderer.setSize(w, h, false);
   };
@@ -99,7 +108,7 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
     if (frames === 60) {
       if (slow > 36 && sharp > least) {
         sharp = Math.max(least, sharp * 0.8);
-        w = 0;
+        fit();
       }
       [slow, frames] = [0, 0];
     }
@@ -224,7 +233,8 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
     stop();
     throw e;
   }
-  if (large) hero.sharpen().catch(() => {}); // the smaller one stays
+  arrived = true;
+  if (large) sharpen();
   // The next two scenes, so they are there before the page is scrolled to them.
   chapter(words[0].chapter);
   chapter(1);
