@@ -1,5 +1,8 @@
 import type { CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
+import bestiary from "@/images/bestiary.jpg";
+import demon from "@/images/demon.jpg";
+import festival from "@/images/festival.jpg";
 import fight from "@/images/fight.jpg";
 import hear from "@/images/hear.jpg";
 import monkey from "@/images/monkey-sun.jpg";
@@ -27,6 +30,27 @@ const steps: { title: string; text: string; picture: StaticImageData; alt: strin
     text: "Now the words matter. Find the wind, 风 (fēng), and stand where the fire can’t reach.",
     picture: use,
     alt: "The Monkey King in a ring of clear floor, with the task 风在哪儿？ (fēng zài nǎr?), Stand where the wind blows!",
+  },
+];
+
+const screens: { title: string; text: string; picture: StaticImageData; alt: string }[] = [
+  {
+    title: "Festivals",
+    text: "Camp counts down to the next Chinese festival. On the day there is a short story to read, with two questions about it.",
+    picture: festival,
+    alt: "A festival question on an iPhone, in Chinese with pinyin: what is special about the winter solstice (dōngzhì)? The answer, the longest night, is ticked, and it pays 20 coins",
+  },
+  {
+    title: "Bestiary",
+    text: "The demons on the road west, each with its name in Chinese and pinyin. Beat one and it is marked.",
+    picture: bestiary,
+    alt: "The bestiary on an iPhone: a list of demons with their portraits and names, the Striped Tiger marked as beaten",
+  },
+  {
+    title: "A page for each demon",
+    text: "Open a demon to see its painting and read where it comes from.",
+    picture: demon,
+    alt: "The Havoc Monster’s page on an iPhone: he laughs in black armour in front of a waterfall, a great sword on his shoulder",
   },
 ];
 
@@ -104,6 +128,19 @@ export default function Home() {
         {chapters.map((c, i) => (
           <span key={c.zh} id={`chapter-${i + 1}`} className="stop" style={{ "--i": i } as CSSProperties} />
         ))}
+      </section>
+
+      <section className="between" aria-labelledby="between">
+        <h2 id="between">Between chapters, look around camp</h2>
+        <ol className="screens">
+          {screens.map((s) => (
+            <li key={s.title}>
+              <Image src={s.picture} alt={s.alt} sizes="(max-width: 760px) 300px, 27vw" />
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="camp" aria-labelledby="ways">
