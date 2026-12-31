@@ -11,6 +11,8 @@ struct PaintedBackdrop: View {
     /// What of the painting the middle of the screen shows, from its left
     /// edge (0) to its right (1): a tall screen shows less than half of it.
     var focus: CGFloat = 0.5
+    /// How much of its foot melts away, in points.
+    var fade: CGFloat = 110
 
     /// How far to slide a painting drawn width wide so that focus is in the
     /// middle of a screen, or as near as its edges allow.
@@ -35,7 +37,7 @@ struct PaintedBackdrop: View {
                         .overlay(alignment: .top) {
                             LinearGradient(colors: [Theme.mist.opacity(0.9), Theme.mist.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 130)
                         }
-                        .overlay(alignment: .bottom) { Theme.fade.frame(height: 110) }
+                        .overlay(alignment: .bottom) { Theme.fade.frame(height: fade) }
                         .transition(.opacity)
                 }
             }
@@ -51,11 +53,12 @@ struct PilgrimBackdrop: View {
     var share: CGFloat = 0.5
     /// Whether the travellers are brought to the middle of the screen.
     var onTheParty = false
+    var fade: CGFloat = 110
     @Environment(Engine.self) private var engine
     @State private var region: String?
 
     var body: some View {
-        PaintedBackdrop(painting: region.map { "vista-\($0)" }, share: share, focus: onTheParty ? region.flatMap { Self.party[$0] } ?? 0.75 : 0.5)
+        PaintedBackdrop(painting: region.map { "vista-\($0)" }, share: share, focus: onTheParty ? region.flatMap { Self.party[$0] } ?? 0.75 : 0.5, fade: fade)
             .task(id: engine.status) { // the road may have moved on
                 guard let here = try? await engine.road().region.id, here != region else { return }
                 withAnimation(.easeOut(duration: 0.4)) { region = here }
@@ -141,6 +144,7 @@ struct MistRow: View {
             }
             .padding(.vertical, 10)
             .frame(minHeight: 52)
+            .fixedSize(horizontal: false, vertical: true) // offered less, a minimum height alone lets the words spill
             Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1).accessibilityHidden(true)
         }
         .contentShape(.rect)

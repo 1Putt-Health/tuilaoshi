@@ -74,8 +74,11 @@ func (s *Store) FinishErrandWithTrail(town, goal string, now time.Time, pay Wall
 
 // payErrand adds an errand's reward to the purse and keeps it as a deed.
 func payErrand(rec *journeyRecord, town, goal string, now time.Time, pay Wallet) {
-	rec.Coins.Tongqian += pay.Tongqian
-	rec.Coins.Yuanbao += pay.Yuanbao
+	day := rec.Errands[town] // the day it was taken: a town has one a day
+	if day == "" {
+		day = now.Format(dateFmt)
+	}
+	rec.payOnce(day, "errand/"+town, pay)
 	rec.Deeds = append(rec.Deeds, Deed{Date: now.Format(dateFmt), Kind: DeedErrand, Town: town, What: goal, Coins: pay.Tongqian})
 }
 

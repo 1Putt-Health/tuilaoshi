@@ -58,17 +58,17 @@ extension StepOutcome {
     }
 }
 
-/// The road: the region's tile map over its painting, where there is one,
-/// drawn by SpriteKit (RoadScene) and walked a cell at a time by tapping a
-/// neighbouring tile, swiping, or the direction pad. The camera keeps on
-/// the pilgrim. The trail's day and
-/// supplies run under the region's name; the day's events, demons
-/// overheard, the region's crossing and the grammar gate before its lair
-/// play as sheets (RoadSheets.swift). A soldier met on wild ground, or the
-/// open tribulation, is fought full screen (BattleView), after which the
-/// road and camp reload. A chapter's scene is read before its battle, and
-/// its line of the record written after (ChapterView.swift). A town walked into opens from the banner
-/// (TownView).
+/// The road: the region's painting across the top of the screen with its
+/// road dotted over it, drawn by SpriteKit (RoadScene) and walked a cell at
+/// a time by tapping a neighbouring cell, swiping, or the direction pad. The
+/// camera keeps on the pilgrim. On the mist below, what is ahead, then the
+/// region's name with the trail's day and supplies beside the pad. The day's
+/// events, demons overheard, the region's crossing and the grammar gate
+/// before its lair play as sheets (RoadSheets.swift). A soldier met on wild
+/// ground, or the open tribulation, is fought full screen (BattleView), after
+/// which the road and camp reload. A chapter's scene is read before its
+/// battle, and its line of the record written after (ChapterView.swift). A
+/// town walked into opens from the banner (TownView).
 struct RoadView: View {
     @Environment(Engine.self) private var engine
     @State private var map: RoadMap?
@@ -86,29 +86,26 @@ struct RoadView: View {
     @State private var error: String?
     @State private var scene = RoadScene(size: CGSize(width: 390, height: 400))
 
-    /// Columns across the screen; the rest of the region scrolls in.
-    private let across: CGFloat = 13
-
     var body: some View {
         Group {
             if let map {
                 GeometryReader { geo in
-                    // As wide as across cells, and short enough on a small phone to leave the rest room. What is
-                    // left over the map then takes, down to a strip of it round the pilgrim, so the pad always shows.
-                    let cell = max(16, min(geo.size.width / across, (geo.size.height - reserved) / CGFloat(map.height)))
-                    VStack(spacing: 10) {
-                        header(map).fixedSize(horizontal: false, vertical: true)
-                        if let trail { TrailStrip(trail: trail, note: note) { c in Task { await change(c) } }.fixedSize(horizontal: false, vertical: true) }
-                        board(map, cell: cell, width: geo.size.width)
-                            .frame(minHeight: 60, maxHeight: cell * CGFloat(map.height))
-                        bannerView.fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0).layoutPriority(-1) // after the map has what it can use
-                        pad.fixedSize()
+                    let bar = geo.safeAreaInsets.top
+                    // The map is as tall as the panel below leaves it, its topmost row, which nobody walks, under
+                    // the bar. A cell is half as tall again as it is wide, as the paintings are drawn.
+                    let tall = max(24, (geo.size.height - reserved) / CGFloat(map.height - 1))
+                    let cell = CGSize(width: tall / 1.5, height: tall)
+                    VStack(spacing: 0) {
+                        board(map, cell: cell, headroom: max(0, bar - tall))
+                            .frame(minHeight: 120, maxHeight: .infinity)
+                        panel(map).fixedSize(horizontal: false, vertical: true)
                     }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, the words leave the map no room
+                    .padding(.top, -bar)
                 }
-                .padding(.vertical)
-                .background(alignment: .top) { vista(map) }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, the words leave the map no room
+                .background(Theme.mist)
+                .background(OwnSwipes())
+                .foregroundStyle(Theme.ink)
             } else if let error {
                 ContentUnavailableView("The road didn't open", systemImage: "map", description: Text(error))
             } else {
@@ -116,7 +113,7 @@ struct RoadView: View {
             }
         }
         .navigationTitle("上路 The road")
-        .navigationBarTitleDisplayMode(.inline)
+        .paintedBar()
         .task { await load() }
         .sheet(item: $sheet, onDismiss: startStage) { s in
             Group {
@@ -154,8 +151,9 @@ struct RoadView: View {
         }
     }
 
-    /// Height kept for the header, the trail, the banner and the pad.
-    private let reserved: CGFloat = 410
+    /// Height kept for the panel below the map at the usual text sizes; one
+    /// that needs more covers some of the map, which then scrolls.
+    private let reserved: CGFloat = 252
 
     private func load() async {
         do {
@@ -236,58 +234,66 @@ struct RoadView: View {
         }
     }
 
-    private func header(_ map: RoadMap) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(map.region.name).font(Theme.heading(24))
-                Text(map.region.english).font(.subheadline).foregroundStyle(.secondary)
+    /// What lies below the map: what is ahead, then where the pilgrim is and
+    /// how the trail goes, beside the pad.
+    private func panel(_ map: RoadMap) -> some View {
+        VStack(spacing: 10) {
+            ahead.frame(maxWidth: .infinity, minHeight: 64)
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    header(map)
+                    if let trail { TrailStrip(trail: trail, note: note) { c in Task { await change(c) } } }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                pad.fixedSize()
             }
-            Spacer()
-            Text("\(pos.x), \(pos.y)")
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                .accessibilityLabel("Position \(pos.x), \(pos.y)")
-                .accessibilityIdentifier("road.position")
-            Button { Speaker.chinese(map.region.name) } label: { Image(systemName: "speaker.wave.2") }
-                .accessibilityLabel("Read the region's name aloud")
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.thinMaterial, in: .rect(cornerRadius: 12))
-        .padding(.horizontal)
+        .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
+        .background(Theme.mist)
     }
 
-    /// The region's title card behind the header and the trail, fading
-    /// into the page before the map, where there is one.
-    @ViewBuilder private func vista(_ map: RoadMap) -> some View {
-        if let painting = UIImage(named: "vista-\(map.region.id)") {
-            Image(uiImage: painting).resizable().scaledToFill()
-                .frame(height: 260).frame(maxWidth: .infinity).clipped()
-                .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
-                .ignoresSafeArea(edges: .top)
-                .accessibilityHidden(true)
-                .accessibilityIdentifier("road.vista")
+    private func header(_ map: RoadMap) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(map.region.name).font(Theme.heading(24)).lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Button { Speaker.chinese(map.region.name) } label: {
+                    Image(systemName: "speaker.wave.2").foregroundStyle(Theme.deepJade).frame(width: 44, height: 36).contentShape(.rect)
+                }
+                .accessibilityLabel("Read the region's name aloud")
+            }
+            Text(map.region.english).font(.footnote)
         }
     }
 
     // MARK: The map
 
-    /// The region drawn by SpriteKit, the camera on the pilgrim.
-    private func board(_ map: RoadMap, cell: CGFloat, width: CGFloat) -> some View {
+    /// The region drawn by SpriteKit, the camera on the pilgrim: pale at
+    /// the top for the bar's title, its last row melting into the mist.
+    private func board(_ map: RoadMap, cell: CGSize, headroom: CGFloat) -> some View {
         SpriteView(scene: scene, options: [.allowsTransparency])
-            .frame(width: width)
-            .onChange(of: Board(map: map, cell: cell, pos: pos), initial: true) { _, b in
+            .onChange(of: Board(map: map, cell: cell, pos: pos, headroom: headroom), initial: true) { _, b in
                 scene.onStep = { walk($0, $1) }
-                scene.show(b.map, cell: b.cell, pos: b.pos)
+                scene.show(b.map, cell: b.cell, pos: b.pos, headroom: b.headroom)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Map of \(map.region.english). Use the direction buttons to walk.")
             .accessibilityIdentifier("road.map")
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Theme.mist.opacity(0.9), Theme.mist.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 130).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottom) {
+                Theme.fade.frame(height: cell.height * 1.3).allowsHitTesting(false).accessibilityHidden(true)
+            }
     }
 
     /// What the scene shows.
     private struct Board: Equatable {
         let map: RoadMap
-        let cell: CGFloat
+        let cell: CGSize
         let pos: RoadPoint
+        let headroom: CGFloat
     }
 
     // MARK: Walking
@@ -340,37 +346,39 @@ struct RoadView: View {
         }
     }
 
-    @ViewBuilder private var bannerView: some View {
+    /// What the last step came to, else the chapter, else how to walk.
+    @ViewBuilder private var ahead: some View {
         if let b = banner {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: symbol(b.kind)).foregroundStyle(tint(b.kind))
-                VStack(alignment: .leading, spacing: 2) {
-                    if let s = b.soldier {
-                        Text("\(s.name) \(s.english)").font(.headline)
+            HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: symbol(b.kind)).foregroundStyle(tint(b.kind))
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let s = b.soldier {
+                            Text("\(s.name) \(s.english)").font(.headline)
+                        }
+                        Text(b.text ?? "").font(.subheadline)
                     }
-                    Text(b.text ?? "").font(.subheadline)
+                    Spacer(minLength: 0)
+                    if let zh = b.chinese, !zh.isEmpty {
+                        Button { Speaker.chinese(zh) } label: { Image(systemName: "speaker.wave.2").foregroundStyle(Theme.deepJade) }
+                            .accessibilityLabel("Read it aloud")
+                    }
                 }
-                Spacer(minLength: 0)
-                if let zh = b.chinese, !zh.isEmpty {
-                    Button { Speaker.chinese(zh) } label: { Image(systemName: "speaker.wave.2") }
-                        .accessibilityLabel("Read it aloud")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("road.banner")
+                if b.kind == "town", let t = b.town {
+                    NavigationLink { TownView(id: t.id, title: "\(t.name) \(t.english)") } label: { Text("Go in") }
+                        .buttonStyle(StripButton(tint: Theme.cinnabar))
+                        .accessibilityLabel("Go into \(t.name) \(t.english)")
+                        .accessibilityIdentifier("road.enterTown")
                 }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint(b.kind).opacity(0.12), in: .rect(cornerRadius: 12))
-            .padding(.horizontal)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("road.banner")
-            if b.kind == "town", let t = b.town {
-                NavigationLink { TownView(id: t.id, title: "\(t.name) \(t.english)") } label: {
-                    Label("Go into \(t.name) \(t.english)", systemImage: "building.columns")
-                }
-                .buttonStyle(.borderedProminent).tint(Theme.ochre)
-                .accessibilityIdentifier("road.enterTown")
-            }
+            .modifier(RoadCard())
         } else if let chapter {
             ChapterStrip(chapter: chapter, read: { _ = readChapter(fight: false) }, write: { sheet = .line($0) })
+        } else {
+            Text("Tap the ground beside him, swipe, or use the arrows to walk.").font(.footnote).foregroundStyle(Theme.soft)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -388,15 +396,15 @@ struct RoadView: View {
     private func tint(_ kind: String) -> Color {
         switch kind {
         case "blocked", "crossing": Theme.slate
-        case "tribulation", "encounter": Theme.cinnabar
-        case "town": Theme.ochre
-        default: Theme.jade
+        case "tribulation", "encounter": Theme.deepCinnabar
+        case "town": Theme.deepOchre
+        default: Theme.deepJade
         }
     }
 
-    /// The direction pad, for one step a press.
+    /// The direction pad, for one step a press, round where he stands.
     private var pad: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
             GridRow {
                 Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                 padButton("north", "chevron.up", 0, -1)
@@ -404,7 +412,11 @@ struct RoadView: View {
             }
             GridRow {
                 padButton("west", "chevron.left", -1, 0)
-                Image(systemName: "figure.walk").foregroundStyle(.secondary).frame(width: 52, height: 32)
+                Text("\(pos.x), \(pos.y)")
+                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Position \(pos.x), \(pos.y)")
+                    .accessibilityIdentifier("road.position")
                 padButton("east", "chevron.right", 1, 0)
             }
             GridRow {
@@ -417,80 +429,109 @@ struct RoadView: View {
 
     private func padButton(_ name: String, _ symbol: String, _ dx: Int, _ dy: Int) -> some View {
         Button { walk(dx, dy) } label: {
-            Image(systemName: symbol).font(.title3.bold()).frame(width: 52, height: 32) // 46 high with its border
+            Image(systemName: symbol).font(.title3.bold()).foregroundStyle(Theme.deepJade)
+                .frame(width: 46, height: 46)
+                .background(Theme.tile, in: .rect(cornerRadius: 14))
+                .contentShape(.rect(cornerRadius: 14))
         }
-        .buttonStyle(.bordered)
-        .tint(Theme.jade)
+        .buttonStyle(RowButton())
         .accessibilityLabel("Walk \(name)")
         .accessibilityIdentifier("road.\(name)")
     }
 }
 
-/// The region's tiles in the app's colours, drawn faint over a painting
-/// where the region has one; RoadScene draws it once into a texture.
-struct TileGrid: View {
+/// A card on the mist under the road's map.
+struct RoadCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(12)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(Theme.tile, in: .rect(cornerRadius: 16))
+    }
+}
+
+/// The one thing to do on a RoadCard.
+struct StripButton: ButtonStyle {
+    var tint = Theme.deepJade
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+            .padding(.horizontal, 16).frame(minHeight: 44)
+            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .rect(cornerRadius: 14))
+            .contentShape(.rect(cornerRadius: 14))
+    }
+}
+
+/// Keeps a swipe east for walking: iOS 26 otherwise takes one from anywhere
+/// on a screen as the way back. The swipe from the screen's edge still is.
+private struct OwnSwipes: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Holder { Holder() }
+    func updateUIViewController(_ holder: Holder, context: Context) {}
+
+    final class Holder: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            goBack(false)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            goBack(true)
+        }
+
+        private func goBack(_ on: Bool) {
+            if #available(iOS 26, *) { navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = on }
+        }
+    }
+}
+
+/// The region's road drawn over its painting: a dot for each cell of it,
+/// fainter ones for the wild ground beside it, and discs for the
+/// tribulations, the towns, the crossing and the doors. Without a painting,
+/// the ground is filled in under them. RoadScene draws it once into a texture.
+struct RoadMarks: View {
     let map: RoadMap
     let painted: Bool
 
     var body: some View {
         Canvas { ctx, size in
-            let cell = size.width / CGFloat(map.width)
+            let cell = CGSize(width: size.width / CGFloat(map.width), height: size.height / CGFloat(map.height))
+            func centre(_ x: Int, _ y: Int) -> CGPoint { CGPoint(x: (CGFloat(x) + 0.5) * cell.width, y: (CGFloat(y) + 0.5) * cell.height) }
+            func circle(_ at: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)) }
+            func disc(_ x: Int, _ y: Int, _ mark: String, _ colour: Color) {
+                let at = centre(x, y), r = cell.height * 0.36
+                ctx.fill(circle(at, r), with: .color(colour))
+                ctx.stroke(circle(at, r), with: .color(.white), lineWidth: max(2, r * 0.14))
+                ctx.draw(Text(mark).font(.system(size: r * (mark.count > 1 ? 0.95 : 1.1), weight: .bold).monospacedDigit()).foregroundColor(.white), at: at)
+            }
             let rows = map.tiles.map(Array.init)
-            let alpha = painted ? 0.28 : 1
-            for (y, row) in rows.enumerated() {
-                for (x, t) in row.enumerated() {
-                    let r = CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell)
-                    ctx.fill(Path(r), with: .color(colour(t).opacity(alpha)))
-                    if !painted || t != "B" {
-                        ctx.stroke(Path(r), with: .color(.black.opacity(0.06)), lineWidth: 0.5)
-                    }
-                    if let mark = mark(t) {
-                        ctx.draw(Text(mark).font(.system(size: cell * 0.5, weight: .semibold)).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
+            if !painted {
+                for (y, row) in rows.enumerated() {
+                    for (x, t) in row.enumerated() {
+                        let r = CGRect(x: CGFloat(x) * cell.width, y: CGFloat(y) * cell.height, width: cell.width, height: cell.height)
+                        ctx.fill(Path(r), with: .color(t == "B" ? Theme.slate.opacity(0.8) : Theme.jade.opacity(0.45)))
                     }
                 }
             }
-            for s in map.stages {
-                let r = CGRect(x: CGFloat(s.x) * cell, y: CGFloat(s.y) * cell, width: cell, height: cell).insetBy(dx: cell * 0.08, dy: cell * 0.08)
-                ctx.fill(Path(roundedRect: r, cornerRadius: cell * 0.18), with: .color(stageColour(s.state)))
-                ctx.draw(Text("\(s.number)").font(.system(size: cell * 0.42, weight: .bold).monospacedDigit()).foregroundColor(.white),
-                         at: CGPoint(x: r.midX, y: r.midY))
+            for (y, row) in rows.enumerated() {
+                for (x, t) in row.enumerated() where t != "B" {
+                    let wild = t == "G", r = cell.height * (wild ? 0.05 : 0.1)
+                    ctx.fill(circle(centre(x, y), r), with: .color(.white.opacity(wild ? 0.6 : 1)))
+                    ctx.stroke(circle(centre(x, y), r), with: .color(Theme.ink.opacity(wild ? 0.35 : 0.9)), lineWidth: wild ? 0.7 : 1.5)
+                }
             }
-            for t in map.towns {
-                let r = CGRect(x: CGFloat(t.x) * cell, y: CGFloat(t.y) * cell, width: cell, height: cell).insetBy(dx: cell * 0.08, dy: cell * 0.08)
-                ctx.fill(Path(roundedRect: r, cornerRadius: cell * 0.18), with: .color(Theme.cinnabar.opacity(0.85)))
-                ctx.draw(Text(String(t.name.prefix(1))).font(.system(size: cell * 0.5, weight: .bold)).foregroundColor(.white),
-                         at: CGPoint(x: r.midX, y: r.midY))
+            for (y, row) in rows.enumerated() {
+                for (x, t) in row.enumerated() where t == "E" || t == "W" { disc(x, y, t == "E" ? "→" : "←", Theme.deepOchre) }
             }
-            if let c = map.crossing {
-                let r = CGRect(x: CGFloat(c.x) * cell, y: CGFloat(c.y) * cell, width: cell, height: cell).insetBy(dx: cell * 0.08, dy: cell * 0.08)
-                ctx.fill(Path(roundedRect: r, cornerRadius: cell * 0.18), with: .color(c.crossed ? Theme.jade : Theme.slate))
-                ctx.draw(Text(String(c.name.prefix(1))).font(.system(size: cell * 0.5, weight: .bold)).foregroundColor(.white),
-                         at: CGPoint(x: r.midX, y: r.midY))
-            }
-        }
-    }
-
-    private func colour(_ t: Character) -> Color {
-        switch t {
-        case "R": Theme.ochre.opacity(0.55)
-        case "G": Theme.jade.opacity(0.45)
-        case "E", "W": Theme.ochre
-        case "B": Theme.slate.opacity(0.8)
-        default: Theme.ochre.opacity(0.55) // towns, tribulations and the crossing stand on the road
-        }
-    }
-
-    private func mark(_ t: Character) -> String? {
-        switch t {
-        case "E": "→"
-        case "W": "←"
-        default: nil
+            if let c = map.crossing { disc(c.x, c.y, String(c.name.prefix(1)), c.crossed ? Theme.deepJade : Theme.slate) }
+            for t in map.towns { disc(t.x, t.y, String(t.name.prefix(1)), Theme.deepOchre) }
+            for s in map.stages { disc(s.x, s.y, "\(s.number)", stageColour(s.state)) }
         }
     }
 
     private func stageColour(_ state: String) -> Color {
         switch state {
-        case "cleared": Theme.jade
+        case "cleared": Theme.deepJade
         case "open": Theme.cinnabar
         default: Theme.slate
         }

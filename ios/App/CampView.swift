@@ -23,7 +23,7 @@ struct CampView: View {
             case .ready(let camp):
                 GeometryReader { geo in
                     ZStack {
-                        PilgrimBackdrop(share: 0.54, onTheParty: true)
+                        PilgrimBackdrop(share: share(geo), onTheParty: true, fade: 64)
                         TermAir(term: camp.term, shown: inSight)
                         page(camp, height: geo.size.height)
                     }
@@ -82,11 +82,23 @@ struct CampView: View {
         return parts.joined()
     }
 
+    /// Where the page starts below the bar. On a small phone that is higher,
+    /// for the 3D game's door to clear the tiles at the foot.
+    private func gap(_ height: CGFloat) -> CGFloat {
+        if typeSize.isAccessibilitySize { return height * 0.2 }
+        return min(height * 0.43, playChapter == nil ? height : max(height * 0.3, height - 376))
+    }
+
+    /// The painting ends where the page starts, so the travellers' feet, low
+    /// in it, stay clear of the mist.
+    private func share(_ geo: GeometryProxy) -> CGFloat {
+        let top = geo.safeAreaInsets.top, screen = geo.size.height + top + geo.safeAreaInsets.bottom
+        return typeSize.isAccessibilitySize ? 0.54 : (gap(geo.size.height) + top + 8) / max(1, screen)
+    }
+
     private func page(_ camp: Camp, height: CGFloat) -> some View {
         let large = typeSize.isAccessibilitySize
-        // On a small phone the page starts higher, for the 3D game's door to
-        // clear the tiles at the foot.
-        let gap = large ? height * 0.2 : min(height * 0.43, playChapter == nil ? height : max(height * 0.3, height - 376))
+        let gap = gap(height)
         return VStack(spacing: 0) {
             ScrollView {
                 ZStack(alignment: .top) {

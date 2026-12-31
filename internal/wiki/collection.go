@@ -31,6 +31,13 @@ func (s *Store) RecordDefeat(name string) error {
 // Claim pays a completed set's reward once; claiming again pays nothing.
 // It reports whether it paid.
 func (s *Store) Claim(set string, reward Wallet) (bool, error) {
+	return s.ClaimWin(set, reward, Wallet{})
+}
+
+// ClaimWin is Claim that also pays win, what the fight that claims the set
+// earns by itself, in the same save. A win is each fight's own, so a sync
+// keeps one from every device, but the reward once.
+func (s *Store) ClaimWin(set string, reward, win Wallet) (bool, error) {
 	s.editMu.Lock()
 	defer s.editMu.Unlock()
 	rec, err := s.readJourney()
@@ -38,8 +45,8 @@ func (s *Store) Claim(set string, reward Wallet) (bool, error) {
 		return false, err
 	}
 	rec.Claimed = append(rec.Claimed, set)
-	rec.Coins.Tongqian += reward.Tongqian
-	rec.Coins.Yuanbao += reward.Yuanbao
+	rec.payOnce(everDay, "set/"+set, reward)
+	rec.Coins.add(win)
 	return true, s.writeJourney(rec)
 }
 
@@ -54,8 +61,7 @@ func (s *Store) ClaimMembers(set string, members []string, reward Wallet) (bool,
 	}
 	rec.Claimed = append(rec.Claimed, set)
 	rec.paid(set, members)
-	rec.Coins.Tongqian += reward.Tongqian
-	rec.Coins.Yuanbao += reward.Yuanbao
+	rec.payOnce(everDay, "set/"+set, reward)
 	return true, s.writeJourney(rec)
 }
 
@@ -68,12 +74,14 @@ func (s *Store) PayMembers(set string, members []string, each Wallet) (int, erro
 	if err != nil || !slices.Contains(rec.Claimed, set) {
 		return 0, err
 	}
+	had := len(rec.Paid[set])
 	n := rec.paid(set, members)
 	if n == 0 {
 		return 0, nil
 	}
-	rec.Coins.Tongqian += each.Tongqian * n
-	rec.Coins.Yuanbao += each.Yuanbao * n
+	for _, m := range rec.Paid[set][had:] {
+		rec.payOnce(everDay, "member/"+set+"/"+m, each)
+	}
 	return n, s.writeJourney(rec)
 }
 
@@ -121,8 +129,9 @@ func (rec *journeyRecord) paid(set string, members []string) int {
 
 // RecordNightmare records a boss beaten in a nightmare rematch, paying
 // reward in the same save the first time, and reports whether it was the
-// first time (beating it again pays nothing).
-func (s *Store) RecordNightmare(boss string, reward Wallet) (bool, error) {
+// first time (beating it again pays nothing). win is what the fight earns
+// by itself, saved with it as in ClaimWin.
+func (s *Store) RecordNightmare(boss string, reward, win Wallet) (bool, error) {
 	s.editMu.Lock()
 	defer s.editMu.Unlock()
 	rec, err := s.readJourney()
@@ -130,8 +139,8 @@ func (s *Store) RecordNightmare(boss string, reward Wallet) (bool, error) {
 		return false, err
 	}
 	rec.Nightmares = append(rec.Nightmares, boss)
-	rec.Coins.Tongqian += reward.Tongqian
-	rec.Coins.Yuanbao += reward.Yuanbao
+	rec.payOnce(everDay, "nightmare/"+boss, reward)
+	rec.Coins.add(win)
 	return true, s.writeJourney(rec)
 }
 
