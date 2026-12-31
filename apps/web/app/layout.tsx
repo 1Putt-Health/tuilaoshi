@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import "./globals.css";
+import { motionScript } from "./scene/motion";
 
 const latin = localFont({
   src: [
@@ -39,8 +40,9 @@ export const viewport: Viewport = { themeColor: "#41a1a9" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${latin.variable} ${pinyin.variable} ${kai.variable}`}>
+    <html lang="en" className={`${latin.variable} ${pinyin.variable} ${kai.variable}`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: motionScript }} />
         <header className="top">
           <Link href="/" className="name">
             <span lang="zh-Hans">推老师</span> TuiLaoShi
