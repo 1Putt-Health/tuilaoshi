@@ -112,32 +112,39 @@ struct TrailStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                Text("Day \(trail.day)").font(.subheadline.bold())
-                supply("斋饭", trail.food, low: trail.foodLow == true)
-                supply("水", trail.water, low: trail.waterLow == true)
-                supply("铜钱", trail.coins, low: false)
-                Text("HP \(trail.hp)/\(trail.maxHP)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Day \(trail.day) · HP \(trail.hp)/\(trail.maxHP)").font(.footnote.weight(.semibold))
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { supplies }
+                        VStack(alignment: .leading, spacing: 0) { supplies }
+                    }
+                }
+                .monospacedDigit()
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Day \(trail.day), 斋饭 \(trail.food), water \(trail.water), 铜钱 \(trail.coins)")
+                .accessibilityIdentifier("road.trail")
                 Menu {
                     Button("Pace: \(trail.pace)\(trail.paceNote)") { change(.pace) }
                     Button("Rations: \(trail.rations)\(trail.rationNote)") { change(.rations) }
                     Button("Rest a day") { change(.rest) }
                 } label: {
-                    Image(systemName: "slider.horizontal.3")
+                    Image(systemName: "slider.horizontal.3").foregroundStyle(Theme.deepJade).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .accessibilityLabel("Pace, rations and rest")
                 .accessibilityIdentifier("road.trailMenu")
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Day \(trail.day), 斋饭 \(trail.food), water \(trail.water), 铜钱 \(trail.coins)")
-            .accessibilityIdentifier("road.trail")
             if let line = statusLine {
-                Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(line).font(.caption).foregroundStyle(Theme.soft).lineLimit(2)
                     .accessibilityIdentifier("road.trailNote")
             }
         }
-        .padding(.horizontal)
+    }
+
+    @ViewBuilder private var supplies: some View {
+        supply("斋饭", trail.food, low: trail.foodLow == true)
+        supply("水", trail.water, low: trail.waterLow == true)
+        supply("铜钱", trail.coins, low: false)
     }
 
     private var statusLine: String? {
@@ -150,7 +157,7 @@ struct TrailStrip: View {
     }
 
     private func supply(_ name: String, _ n: Int, low: Bool) -> some View {
-        Text("\(name) \(n)").font(.subheadline.monospacedDigit()).foregroundStyle(low ? Theme.cinnabar : .primary)
+        Text("\(name) \(n)").font(.caption).foregroundStyle(low ? Theme.deepCinnabar : Theme.ink).lineLimit(1)
     }
 }
 
@@ -165,11 +172,16 @@ struct SheetFrame<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
+                    .padding(20)
             }
+            .background(Theme.mist)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
         }
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.deepJade)
+        .preferredColorScheme(.light)
+        .presentationBackground(Theme.mist)
         .interactiveDismissDisabled()
     }
 }
@@ -188,23 +200,26 @@ private struct Spoken: View {
     }
 }
 
-@MainActor private func choiceButton(_ text: String, english: String?, tint: Color, id: String, action: @escaping () -> Void) -> some View {
+@MainActor private func choiceButton(_ text: String, english: String?, tint: Color?, id: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
         VStack(alignment: .leading, spacing: 2) {
             Text(text).font(.body)
-            if let english { Text(english).font(.caption).foregroundStyle(.secondary) }
+            if let english { Text(english).font(.caption).opacity(0.85) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+        .padding(12)
+        .foregroundStyle(tint == nil ? Theme.ink : .white)
+        .background(tint ?? Theme.tile, in: .rect(cornerRadius: 14))
+        .contentShape(.rect(cornerRadius: 14))
     }
-    .buttonStyle(.bordered)
-    .tint(tint)
+    .buttonStyle(RowButton())
     .accessibilityIdentifier(id)
 }
 
 @MainActor private func walkOnButton(_ id: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) { Text("Walk on").frame(maxWidth: .infinity) }
-        .buttonStyle(.borderedProminent)
-        .tint(Theme.jade)
+    Button("Walk on", action: action)
+        .buttonStyle(WideButton())
         .accessibilityIdentifier(id)
 }
 
@@ -219,23 +234,23 @@ struct EventSheet: View {
     var body: some View {
         SheetFrame(title: event.crossing == true ? "过 The crossing" : "Day \(event.day) on the road") {
             Spoken(text: event.text)
-            if let en = event.english { Text(en).foregroundStyle(.secondary) }
+            if let en = event.english { Text(en).foregroundStyle(Theme.soft) }
             if event.forewarned == true, event.chose < 0 {
-                Label("Forewarned: whatever harm comes is halved.", systemImage: "shield").foregroundStyle(Theme.jade)
+                Label("Forewarned: whatever harm comes is halved.", systemImage: "shield").foregroundStyle(Theme.deepJade)
             }
             ForEach(Array(event.choices.enumerated()), id: \.offset) { i, c in
-                choiceButton(c.text, english: c.english, tint: i == event.chose ? Theme.ochre : Theme.slate, id: "event.choice.\(i)") {
+                choiceButton(c.text, english: c.english, tint: i == event.chose ? Theme.deepOchre : nil, id: "event.choice.\(i)") {
                     Task { await pick(i) }
                 }
                 .allowsHitTesting(event.chose < 0)
             }
             if event.chose >= 0 {
                 if let r = event.result { Spoken(text: r, font: .body) }
-                if let r = event.resultEnglish { Text(r).font(.subheadline).foregroundStyle(.secondary) }
-                if let fx = event.effect { Text(fx).font(.subheadline.bold()).foregroundStyle(Theme.ochre) }
+                if let r = event.resultEnglish { Text(r).font(.subheadline).foregroundStyle(Theme.soft) }
+                if let fx = event.effect { Text(fx).font(.subheadline.bold()).foregroundStyle(Theme.deepOchre) }
                 walkOnButton("event.walkOn", action: walkOn)
             }
-            if let error { Text(error).foregroundStyle(Theme.cinnabar) }
+            if let error { Text(error).foregroundStyle(Theme.deepCinnabar) }
         }
         .accessibilityIdentifier(event.crossing == true ? "event.crossing" : "event")
     }
@@ -256,21 +271,21 @@ struct PlotSheet: View {
     var body: some View {
         SheetFrame(title: "Night \(plot.night) · 妖怪密谋") {
             if plot.chose < 0 {
-                Text("The fire burns low. In the dark, two demons are whispering…").font(.subheadline).foregroundStyle(.secondary)
+                Text("The fire burns low. In the dark, two demons are whispering…").font(.subheadline).foregroundStyle(Theme.soft)
             }
             Button { Speaker.chinese(plot.speech) } label: { Label("Hear them", systemImage: "ear") }
                 .accessibilityIdentifier("plot.hear")
             ForEach(Array(plot.lines.enumerated()), id: \.offset) { _, l in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(l.who).font(.subheadline.bold()).foregroundStyle(Theme.cinnabar)
+                        Text(l.who).font(.subheadline.bold()).foregroundStyle(Theme.deepCinnabar)
                         Spoken(text: l.text, font: .body)
                     }
-                    if let en = l.english { Text(en).font(.caption).foregroundStyle(.secondary) }
+                    if let en = l.english { Text(en).font(.caption).foregroundStyle(Theme.soft) }
                 }
             }
             Spoken(text: plot.question, font: .headline)
-            if let en = plot.questionEnglish { Text(en).font(.subheadline).foregroundStyle(.secondary) }
+            if let en = plot.questionEnglish { Text(en).font(.subheadline).foregroundStyle(Theme.soft) }
             ForEach(Array(plot.choices.enumerated()), id: \.offset) { i, c in
                 choiceButton(c.text, english: c.english, tint: tint(i, c), id: "plot.choice.\(i)") { Task { await pick(i) } }
                     .allowsHitTesting(plot.chose < 0)
@@ -278,22 +293,22 @@ struct PlotSheet: View {
             if plot.chose >= 0 {
                 if plot.forewarned == true {
                     if let w = plot.warning { Spoken(text: w, font: .body) }
-                    if let w = plot.warningEnglish { Text(w).font(.subheadline).foregroundStyle(.secondary) }
-                    Label("Forewarned: the next danger on the road does half its harm.", systemImage: "shield").foregroundStyle(Theme.jade)
+                    if let w = plot.warningEnglish { Text(w).font(.subheadline).foregroundStyle(Theme.soft) }
+                    Label("Forewarned: the next danger on the road does half its harm.", systemImage: "shield").foregroundStyle(Theme.deepJade)
                 } else {
-                    Text("The demons slip away into the night. The road ahead is as it was.").foregroundStyle(Theme.ochre)
+                    Text("The demons slip away into the night. The road ahead is as it was.").foregroundStyle(Theme.deepOchre)
                 }
                 walkOnButton("plot.walkOn", action: walkOn)
             }
-            if let error { Text(error).foregroundStyle(Theme.cinnabar) }
+            if let error { Text(error).foregroundStyle(Theme.deepCinnabar) }
         }
         .accessibilityIdentifier("plot")
     }
 
-    private func tint(_ i: Int, _ c: RoadPlot.Choice) -> Color {
-        guard plot.chose >= 0 else { return Theme.slate }
-        if c.right == true { return Theme.jade }
-        return i == plot.chose ? Theme.cinnabar : Theme.slate
+    private func tint(_ i: Int, _ c: RoadPlot.Choice) -> Color? {
+        guard plot.chose >= 0 else { return nil }
+        if c.right == true { return Theme.deepJade }
+        return i == plot.chose ? Theme.deepCinnabar : nil
     }
 
     private func pick(_ i: Int) async {
@@ -317,10 +332,10 @@ struct GateSheet: View {
         SheetFrame(title: "语法关 Grammar gate") {
             HStack(alignment: .firstTextBaseline) {
                 Text(gate.pattern).font(Theme.heading(28))
-                Text(gate.pinyin).foregroundStyle(.secondary)
+                Text(gate.pinyin).foregroundStyle(Theme.soft)
                 Spacer()
                 if gate.passed != true {
-                    Text("Round \(gate.round + 1) of \(gate.rounds)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("Round \(gate.round + 1) of \(gate.rounds)").font(.caption.monospacedDigit()).foregroundStyle(Theme.soft)
                         .accessibilityIdentifier("gate.round")
                 }
             }
@@ -328,14 +343,14 @@ struct GateSheet: View {
             ForEach(Array(gate.examples.prefix(2).enumerated()), id: \.offset) { _, e in
                 VStack(alignment: .leading, spacing: 2) {
                     Spoken(text: "例 " + e.chinese, font: .body)
-                    Text(e.english).font(.caption).foregroundStyle(.secondary)
+                    Text(e.english).font(.caption).foregroundStyle(Theme.soft)
                 }
             }
             Divider()
             if gate.passed == true {
                 note
                 if let f = gate.feedback, !f.isEmpty { Text(f).font(.callout) }
-                Label("语法关已过！ The gate opens: the demon's lair lies ahead.", systemImage: "checkmark.seal").foregroundStyle(Theme.jade)
+                Label("语法关已过！ The gate opens: the demon's lair lies ahead.", systemImage: "checkmark.seal").foregroundStyle(Theme.deepJade)
                 walkOnButton("gate.walkOn", action: walkOn)
             } else if gate.typed == true {
                 typedRound
@@ -346,7 +361,7 @@ struct GateSheet: View {
                     ForEach(Array(gate.tiles.enumerated()), id: \.offset) { i, t in
                         Button { Task { await place(i) } } label: { Text(t.word).font(.title3) }
                             .buttonStyle(.bordered)
-                            .tint(t.laid == true ? Theme.slate : Theme.ochre)
+                            .tint(t.laid == true ? Theme.slate : Theme.deepOchre)
                             .disabled(t.laid == true)
                             .draggable("\(i)")
                             .accessibilityIdentifier("gate.tile.\(i)")
@@ -360,7 +375,7 @@ struct GateSheet: View {
                     Button("Leave the gate", role: .cancel, action: walkOn).accessibilityIdentifier("gate.leave")
                 }
             }
-            if let error { Text(error).foregroundStyle(Theme.cinnabar) }
+            if let error { Text(error).foregroundStyle(Theme.deepCinnabar) }
         }
         .accessibilityIdentifier("gate")
     }
@@ -414,7 +429,7 @@ struct GateSheet: View {
     private var built: some View {
         Text(gate.built.isEmpty ? "…" : gate.built)
             .font(.title2)
-            .foregroundStyle(gate.built.isEmpty ? .secondary : .primary)
+            .foregroundStyle(gate.built.isEmpty ? Theme.soft : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.horizontal, 10)
             .background(Theme.ochre.opacity(0.12), in: .rect(cornerRadius: 10))
@@ -428,7 +443,7 @@ struct GateSheet: View {
 
     @ViewBuilder private var note: some View {
         if let n = gate.note, !n.isEmpty {
-            Text(n).font(.subheadline).foregroundStyle(n.hasPrefix("对") ? Theme.jade : Theme.cinnabar)
+            Text(n).font(.subheadline).foregroundStyle(n.hasPrefix("对") ? Theme.deepJade : Theme.deepCinnabar)
                 .accessibilityIdentifier("gate.note")
         }
     }

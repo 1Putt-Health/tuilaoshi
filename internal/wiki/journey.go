@@ -1,6 +1,7 @@
 package wiki
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -54,6 +55,8 @@ type journeyRecord struct {
 	Deeds        []Deed              `yaml:"deeds,omitempty"`         // errands done and sacks haggled, for the gazette
 	GrammarGates []string            `yaml:"grammar_gates,omitempty"` // regions whose grammar gate (语法关) is passed
 	Record       map[int]string      `yaml:"record,omitempty"`        // the scribe's record: chapter -> the line written
+
+	payouts []payout // paid since it was read, for the ledger (payonce.go)
 }
 
 // journeyDoc names the save of the journey being played (see progress.go).
@@ -89,16 +92,18 @@ func (s *Store) writeJourney(rec journeyRecord) error {
 // and writeYAMLs for one saved with other docs), or a sync, which sets the
 // coins from the ledger, drops the change.
 func (s *Store) ledgered(rec journeyRecord) (journeyRecord, error) {
-	switch {
-	case rec.Purse == nil:
+	if rec.Purse == nil {
 		rec.Purse = &Purse{Base: rec.Coins}
-	case rec.Purse.sum() != rec.Coins:
-		id, err := s.deviceID()
-		if err != nil {
-			return rec, err
-		}
-		rec.Purse = rec.Purse.account(id, rec.Coins)
 	}
+	if rec.Purse.sum() == rec.Coins && len(rec.payouts) == 0 {
+		return rec, nil
+	}
+	id, err := s.deviceID()
+	if err != nil {
+		return rec, err
+	}
+	rec.Purse = rec.Purse.account(id, rec.Coins).note(id, rec.payouts)
+	rec.payouts = nil
 	return rec, nil
 }
 
@@ -145,8 +150,7 @@ func (s *Store) ClearStageWon(stage int, when time.Time, foe string, pay Wallet)
 	if !slices.Contains(rec.Defeated, foe) {
 		rec.Defeated = append(rec.Defeated, foe)
 	}
-	rec.Coins.Tongqian += pay.Tongqian
-	rec.Coins.Yuanbao += pay.Yuanbao
+	rec.payOnce(everDay, fmt.Sprintf("stage/%d", stage), pay)
 	return true, s.writeJourney(rec)
 }
 

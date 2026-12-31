@@ -1,8 +1,8 @@
 import SpriteKit
 import SwiftUI
 
-/// The road drawn with SpriteKit: the region's painting with its tiles
-/// over it, the pilgrim walking cell to cell, the open tribulation
+/// The road drawn with SpriteKit: the region's painting with its road
+/// dotted over it, the pilgrim walking cell to cell, the open tribulation
 /// pulsing, and the region's weather drifting across (leaves in a forest,
 /// embers by the Flaming Mountains). A camera keeps on the pilgrim. The
 /// rules stay in the Go engine; the scene only shows the RoadMap it is
@@ -20,7 +20,8 @@ final class RoadScene: SKScene {
     private var half = 0
     private let cam = SKCameraNode()
     private var map: RoadMap?
-    private var cell: CGFloat = 32
+    private var cell = CGSize(width: 24, height: 36)
+    private var headroom: CGFloat = 0
     private var pos = RoadPoint(x: 0, y: 0)
     private var touchStart: CGPoint?
 
@@ -38,8 +39,10 @@ final class RoadScene: SKScene {
     required init?(coder: NSCoder) { fatalError("RoadScene is made in code") }
 
     /// Draws the region afresh when it, the cell size or what stands on it
-    /// changed, then puts the pilgrim at pos.
-    func show(_ map: RoadMap, cell: CGFloat, pos: RoadPoint) {
+    /// changed, then puts the pilgrim at pos. headroom is how much of the
+    /// scene's top the navigation bar covers beyond the map's own sky.
+    func show(_ map: RoadMap, cell: CGSize, pos: RoadPoint, headroom: CGFloat = 0) {
+        self.headroom = headroom
         if map != self.map || cell != self.cell {
             self.map = map
             self.cell = cell
@@ -53,21 +56,30 @@ final class RoadScene: SKScene {
     /// The point at a cell's centre; SpriteKit counts y upwards.
     func point(_ p: RoadPoint) -> CGPoint {
         let rows = CGFloat(map?.height ?? 0)
-        return CGPoint(x: (CGFloat(p.x) + 0.5) * cell, y: (rows - CGFloat(p.y) - 0.5) * cell)
+        return CGPoint(x: (CGFloat(p.x) + 0.5) * cell.width, y: (rows - CGFloat(p.y) - 0.5) * cell.height)
     }
 
     private func build(_ map: RoadMap) {
         world.removeAllChildren()
         pilgrim.removeAllActions()
-        let full = CGSize(width: CGFloat(map.width) * cell, height: CGFloat(map.height) * cell)
+        let full = extent(map)
         let painting = UIImage(named: "map-\(map.region.id)")
         if let painting {
-            let ground = SKSpriteNode(texture: SKTexture(image: painting), size: full)
+            let texture = SKTexture(image: painting)
+            let ground = SKSpriteNode(texture: texture, size: full)
             ground.anchorPoint = .zero
-            ground.alpha = 0.8
             world.addChild(ground)
+            // The sky goes on above the map, mirrored, under the bar.
+            let k: CGFloat = 0.35
+            let sky = SKSpriteNode(texture: SKTexture(rect: CGRect(x: 0, y: 1 - k, width: 1, height: k), in: texture),
+                                   size: CGSize(width: full.width, height: full.height * k))
+            sky.anchorPoint = .zero
+            sky.yScale = -1
+            sky.position = CGPoint(x: 0, y: full.height * (1 + k))
+            world.addChild(sky)
         }
-        if let tiles = Self.render(TileGrid(map: map, painted: painting != nil).frame(width: full.width, height: full.height)) {
+        // Sharp on the phone, small enough for a whole region on an iPad.
+        if let tiles = Self.render(RoadMarks(map: map, painted: painting != nil).frame(width: full.width, height: full.height), scale: min(3, 4096 / full.width)) {
             let grid = SKSpriteNode(texture: SKTexture(image: tiles), size: full)
             grid.anchorPoint = .zero
             grid.zPosition = 1
@@ -79,13 +91,13 @@ final class RoadScene: SKScene {
         pilgrim.removeAllChildren()
         if let walk {
             pilgrim.texture = walk.standing(facing)
-            let side = PilgrimWalk.side(cell: cell)
+            let side = PilgrimWalk.side(cell: cell.height)
             pilgrim.size = CGSize(width: side, height: side)
-            pilgrim.anchorPoint = PilgrimWalk.anchor(cell: cell)
+            pilgrim.anchorPoint = PilgrimWalk.anchor(cell: cell.height)
             pilgrim.addChild(shadow())
-        } else if let disc = Self.render(PilgrimDisc(cell: cell)) {
+        } else if let disc = Self.render(PilgrimDisc(cell: cell.height)) {
             pilgrim.texture = SKTexture(image: disc)
-            pilgrim.size = CGSize(width: cell, height: cell)
+            pilgrim.size = CGSize(width: cell.height, height: cell.height)
             pilgrim.anchorPoint = CGPoint(x: 0.5, y: 0.5)
         }
         world.addChild(pilgrim)
@@ -97,7 +109,7 @@ final class RoadScene: SKScene {
 
     /// A ring widening and fading round the open tribulation.
     private func beacon(at p: CGPoint) -> SKNode {
-        let ring = SKShapeNode(circleOfRadius: cell * 0.45)
+        let ring = SKShapeNode(circleOfRadius: cell.height * 0.42)
         ring.position = p
         ring.strokeColor = UIColor(Theme.cinnabar)
         ring.lineWidth = 2
@@ -109,10 +121,10 @@ final class RoadScene: SKScene {
 
     /// A soft shadow under the walking pilgrim's feet.
     private func shadow() -> SKNode {
-        let s = SKShapeNode(ellipseOf: CGSize(width: cell * 0.6, height: cell * 0.2))
+        let s = SKShapeNode(ellipseOf: CGSize(width: cell.height * 0.75, height: cell.height * 0.24))
         s.fillColor = UIColor.black.withAlphaComponent(0.25)
         s.strokeColor = .clear
-        s.position = CGPoint(x: 0, y: -cell * 0.3)
+        s.position = CGPoint(x: 0, y: -cell.height * 0.3)
         s.zPosition = -1
         return s
     }
@@ -129,7 +141,7 @@ final class RoadScene: SKScene {
         pos = p
         pilgrim.removeAction(forKey: "walk")
         if let walk { pilgrim.texture = walk.standing(facing) }
-        guard animated, abs(pilgrim.position.x - to.x) + abs(pilgrim.position.y - to.y) <= cell * 1.5 else {
+        guard animated, abs(pilgrim.position.x - to.x) / cell.width + abs(pilgrim.position.y - to.y) / cell.height <= 1.5 else {
             pilgrim.position = to
             follow(animated: false)
             return
@@ -145,7 +157,7 @@ final class RoadScene: SKScene {
             let still = walk.standing(facing).map { SKAction.setTexture($0) } ?? .wait(forDuration: 0)
             pilgrim.run(.group([move, .sequence([legs, still])]), withKey: "walk")
         } else {
-            let hop = SKAction.sequence([.moveBy(x: 0, y: cell * 0.12, duration: Self.stepTime / 2), .moveBy(x: 0, y: -cell * 0.12, duration: Self.stepTime / 2)])
+            let hop = SKAction.sequence([.moveBy(x: 0, y: cell.height * 0.12, duration: Self.stepTime / 2), .moveBy(x: 0, y: -cell.height * 0.12, duration: Self.stepTime / 2)])
             pilgrim.run(.group([move, hop]), withKey: "walk")
         }
         follow(animated: true)
@@ -167,15 +179,25 @@ final class RoadScene: SKScene {
         if let walk { pilgrim.texture = walk.standing(facing) }
     }
 
-    /// Keeps the camera on the pilgrim, without showing past the map's edges.
+    private func extent(_ map: RoadMap) -> CGSize {
+        CGSize(width: CGFloat(map.width) * cell.width, height: CGFloat(map.height) * cell.height)
+    }
+
+    /// Where the camera looks for the pilgrim at p: never past the map's
+    /// sides or foot, and above it only into the sky under the bar.
+    func sight(of p: RoadPoint) -> CGPoint {
+        guard let map else { return .zero }
+        let full = extent(map), at = point(p), top = full.height + headroom
+        return CGPoint(
+            x: full.width <= size.width ? full.width / 2 : min(max(at.x, size.width / 2), full.width - size.width / 2),
+            y: top <= size.height ? size.height / 2 : min(max(at.y + headroom / 2, size.height / 2), top - size.height / 2)
+        )
+    }
+
+    /// Keeps the camera on the pilgrim.
     private func follow(animated: Bool) {
-        guard let map else { return }
-        let full = CGSize(width: CGFloat(map.width) * cell, height: CGFloat(map.height) * cell)
-        func clamp(_ v: CGFloat, _ view: CGFloat, _ world: CGFloat) -> CGFloat {
-            world <= view ? world / 2 : min(max(v, view / 2), world - view / 2)
-        }
-        let target = point(pos)
-        let at = CGPoint(x: clamp(target.x, size.width, full.width), y: clamp(target.y, size.height, full.height))
+        guard map != nil else { return }
+        let at = sight(of: pos)
         cam.removeAction(forKey: "follow")
         if animated {
             let move = SKAction.move(to: at, duration: 0.2)
@@ -225,7 +247,7 @@ final class RoadScene: SKScene {
         }
         let at = convert(end, to: world)
         let rows = CGFloat(map?.height ?? 0)
-        let x = Int(floor(at.x / cell)), y = Int(floor(rows - at.y / cell))
+        let x = Int(floor(at.x / cell.width)), y = Int(floor(rows - at.y / cell.height))
         let sx = x - pos.x, sy = y - pos.y
         if abs(sx) + abs(sy) == 1 { onStep?(sx, sy) }
     }
@@ -235,9 +257,9 @@ final class RoadScene: SKScene {
     // MARK: Drawing
 
     /// A SwiftUI view as an image, at the screen's scale.
-    private static func render(_ view: some View) -> UIImage? {
+    private static func render(_ view: some View, scale: CGFloat = 3) -> UIImage? {
         let r = ImageRenderer(content: view)
-        r.scale = 2 // sharp on the phone, small enough for a whole region
+        r.scale = scale
         return r.uiImage
     }
 }

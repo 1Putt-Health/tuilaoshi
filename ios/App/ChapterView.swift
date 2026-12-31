@@ -64,7 +64,7 @@ struct ChapterStrip: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(chapter.line.map { "Chapter \($0.chapter) is won" } ?? chapter.title).font(.subheadline.bold())
                 if let w = chapter.words {
-                    Text(progress(w)).font(.caption).foregroundStyle(.secondary)
+                    Text(progress(w)).font(.caption).foregroundStyle(Theme.soft)
                         .accessibilityIdentifier("chapter.words")
                 }
             }
@@ -82,10 +82,8 @@ struct ChapterStrip: View {
             }
             .fixedSize() // the words beside it wrap instead
         }
-        .buttonStyle(.borderedProminent).tint(Theme.jade)
-        .padding(12)
-        .background(.thinMaterial, in: .rect(cornerRadius: 12))
-        .padding(.horizontal)
+        .buttonStyle(StripButton())
+        .modifier(RoadCard())
     }
 
     private func progress(_ w: Chapter.Words) -> String {
@@ -147,20 +145,20 @@ struct RecordSheet: View {
             Text(line.english).font(.headline)
             Text(line.built.isEmpty ? "…" : line.built + (line.written == true ? "。" : ""))
                 .font(.title.weight(.semibold)) // grows with the text size
-                .foregroundStyle(line.built.isEmpty ? .secondary : .primary)
+                .foregroundStyle(line.built.isEmpty ? Theme.soft : Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 .padding(.horizontal, 10)
                 .background(Theme.ochre.opacity(0.12), in: .rect(cornerRadius: 10))
                 .accessibilityIdentifier("record.built")
             if line.written == true {
-                Label("It is written. Read it again with the chapter in 读 Read.", systemImage: "checkmark.seal").foregroundStyle(Theme.jade)
-                Button { close() } label: { Text("Walk on").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).tint(Theme.jade)
+                Label("It is written. Read it again with the chapter in 读 Read.", systemImage: "checkmark.seal").foregroundStyle(Theme.deepJade)
+                Button("Walk on") { close() }
+                    .buttonStyle(WideButton())
                     .accessibilityIdentifier("record.done")
             } else {
                 // Over the tiles, where a wrong order is seen at any text size.
                 if let n = line.note, !n.isEmpty {
-                    Text(n).font(.subheadline).foregroundStyle(Theme.cinnabar).accessibilityIdentifier("record.note")
+                    Text(n).font(.subheadline).foregroundStyle(Theme.deepCinnabar).accessibilityIdentifier("record.note")
                 }
                 tiles
                 HStack {
@@ -170,7 +168,7 @@ struct RecordSheet: View {
                     Button("Write it later", role: .cancel, action: close).accessibilityIdentifier("record.later")
                 }
             }
-            if let error { Text(error).foregroundStyle(Theme.cinnabar) }
+            if let error { Text(error).foregroundStyle(Theme.deepCinnabar) }
         }
         .accessibilityIdentifier("record")
     }
@@ -180,7 +178,7 @@ struct RecordSheet: View {
             ForEach(Array(line.tiles.enumerated()), id: \.offset) { i, t in
                 Button { Task { await place(i) } } label: { Text(t.word).font(.title3) }
                     .buttonStyle(.bordered)
-                    .tint(t.laid == true ? Theme.slate : Theme.ochre)
+                    .tint(t.laid == true ? Theme.slate : Theme.deepOchre)
                     .disabled(t.laid == true)
                     .accessibilityIdentifier("record.tile.\(i)")
             }
