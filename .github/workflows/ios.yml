@@ -68,6 +68,7 @@ jobs:
           for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
             udid=$(xcrun simctl create chapter "$type")
+            ../scripts/quiet-simulator.sh "$udid"
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
               -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/ChapterUITests \
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
