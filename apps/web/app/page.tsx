@@ -38,7 +38,7 @@ const screens: { title: string; text: string; picture: StaticImageData; alt: str
     title: "Festivals",
     text: "Camp counts down to the next Chinese festival. On the day there is a short story to read, with two questions about it.",
     picture: festival,
-    alt: "The festivals screen on an iPhone: Winter Solstice (dōngzhì), with a countdown and its words, such as dumplings and sweet rice balls",
+    alt: "A festival question on an iPhone, in Chinese with pinyin: what is special about the winter solstice (dōngzhì)? The answer, the longest night, is ticked, and it pays 20 coins",
   },
   {
     title: "Bestiary",
