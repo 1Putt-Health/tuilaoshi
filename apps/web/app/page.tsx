@@ -59,7 +59,7 @@ export default function Home() {
     <main className="home">
       <Stage />
       <section className="hero" data-scene="hero">
-        <Image className="hero-art" src={monkey} alt="The young Monkey King, grinning, in front of a huge pale sun" preload sizes="(max-width: 760px) 100vw, 60vw" />
+        <Image className="hero-art" src={monkey} alt="The young Monkey King, grinning, in front of a huge pale sun" loading="eager" sizes="(max-width: 760px) 100vw, 60vw" />
         <div className="hero-text">
           <h1>The video game that teaches you Mandarin</h1>
           <p>Play through the great Chinese stories in a painted 3D world, and use every word you learn to win. In the first story, you are the Monkey King.</p>

@@ -12,7 +12,8 @@
   --gutter: max(5vw, 20px);
 }
 * { box-sizing: border-box; min-width: 0; }
-html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
+/* On a large screen everything set in rem grows with it, up to 1.6 times. */
+html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; font-size: clamp(100%, 6px + .625vw, 160%); }
 body { margin: 0; background: #fff; color: var(--ink); font: 500 1.125rem/1.5 var(--latin), var(--pinyin), var(--kai), Georgia, "Kaiti SC", serif; }
 img { display: block; max-width: 100%; height: auto; }
 h1, h2, h3, p { margin: 0; }
@@ -132,25 +133,27 @@ ol { list-style: none; margin: 0; padding: 0; }
 .help { margin-top: 8px; }
 
 /* In 3D. The script in layout.tsx sets data-motion before the page shows, and the
-   scenes set data-drawn once they can be seen; until then the pictures are up. */
-.stage, .motion, .way { display: none; }
-[data-can] .motion { display: inline-flex; position: fixed; z-index: 3; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); align-items: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: #0f333ad9; color: #fff; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
-[data-can] .home ~ .foot { padding-bottom: 76px; }
-[data-motion] .stage { display: block; position: fixed; z-index: -1; inset: 0; width: 100%; height: 100vh; height: 100lvh; opacity: 0; transition: opacity .5s; }
-[data-drawn] .stage { opacity: 1; }
+   scenes set data-drawn once the canvas can be seen. Each scene's section keeps a
+   plain cover in its own colours over the canvas until its scene is drawn (data-lit),
+   and the still pictures never show: one fading into the other shows a seam. */
+.stage, .way { display: none; }
+[data-motion] .stage { display: block; position: fixed; z-index: -1; inset: 0; width: 100%; height: 100vh; height: 100lvh; visibility: hidden; }
+[data-drawn] .stage { visibility: visible; }
+[data-motion] [data-scene] { isolation: isolate; position: relative; background: none; }
+[data-motion] [data-scene]::before { content: ""; position: absolute; z-index: -1; inset: 0; background: #16201f; transition: opacity .7s; }
+[data-motion] .hero::before { background: linear-gradient(#3a98a4, #69bdc2 62%, #b8e3de); }
+[data-motion] .word::before { background: #e9e2d0; }
+[data-motion] [data-lit]::before { opacity: 0; }
+[data-motion] .hero-art, [data-motion] .chapters img { opacity: 0; }
 [data-motion] .home .hero { height: 100svh; min-height: 560px; }
 [data-motion] .hero h1 { font-size: clamp(2.75rem, 6vw, 6rem); line-height: .98; }
 [data-motion] .hero-text { width: min(44vw, 46rem); }
 [data-motion] .hero-text p { max-width: 27em; }
-.hero-art { transition: opacity .5s; }
-[data-drawn] .home .hero, [data-drawn] .word { background: none; }
-[data-drawn] .hero-art { opacity: 0; }
 
 [data-motion] .word { min-height: 100svh; }
 [data-motion] .word > :first-child { padding: 28px 32px 32px; border-radius: 10px; background: #fbf5e6ee; justify-self: start; max-width: 31rem; }
 
-[data-motion] .flight { position: relative; height: 780svh; padding: 0; background: #16201f; }
-[data-drawn] .flight { background: none; }
+[data-motion] .flight { position: relative; height: 780svh; padding: 0; }
 [data-motion] .screen { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 [data-motion] .stop { position: absolute; top: calc(var(--i) * 85svh + 8svh); }
 [data-motion] .chapters { display: block; }
@@ -158,7 +161,6 @@ ol { list-style: none; margin: 0; padding: 0; }
 [data-motion] .chapters li[data-up] { opacity: 1; visibility: visible; }
 [data-motion] .chapters li::before { content: ""; position: absolute; z-index: -1; inset: 40% 0 0; background: linear-gradient(transparent, #0a1314c7); }
 [data-motion] .chapters img { position: absolute; z-index: -2; inset: 0; height: 100%; object-fit: cover; border-radius: 0; }
-[data-drawn] .chapters img { opacity: 0; }
 [data-motion] .chapters h3 { font-size: clamp(4rem, 11vw, 10rem); line-height: 1; margin: 0; }
 [data-motion] .chapters h3 > span:first-child { display: block; margin-left: -.04em; }
 [data-motion] .chapters .py { margin-top: .5em; font-size: clamp(1.25rem, 2vw, 1.75rem); color: var(--gold); line-height: 1.2; }
