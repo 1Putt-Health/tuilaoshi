@@ -59,7 +59,7 @@ Chinese,Mandarin,HSK,hanzi,pinyin,flashcards,spaced repetition,Monkey King,Xiyou
 - Marketing URL (optional): https://tuilaoshi.app
 - Privacy policy URL: https://tuilaoshi.app/privacy
 
-All three have to answer before submitting (apps/site/README.md, "Going live").
+All three have to answer before submitting (`scripts/check-live.sh`).
 
 ## Categories
 
