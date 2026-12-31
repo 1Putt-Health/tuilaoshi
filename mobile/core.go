@@ -56,6 +56,9 @@ type Core struct {
 
 	forgotten map[string]bool // cards marked unknown in the text being read, by ID (see reading.go)
 
+	festival    *openFestival // the festival visited, and its question open (see festival.go)
+	festivalDay time.Time     // the day the festivals screen takes as today (UI tests, SetFestivalDay)
+
 	hearing *campnews.Hearing // a told chapter's questions being answered (see hearing.go)
 	lookup  []lookup.Entry    // the wiki's pages for Look up, indexed once (see lookup.go)
 }

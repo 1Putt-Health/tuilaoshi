@@ -14,10 +14,10 @@ func TestTheFestivalFitsTheWindowHeight(t *testing.T) {
 	for _, day := range []string{"2026-12-22", "2027-01-15", "2027-02-06", "2027-02-20", "2026-04-05", "2027-06-09", "2027-08-08", "2027-09-15", "2026-10-18"} {
 		m := festivalOn(t, day).SetSize(80, 24)
 		m, _ = m.Update(press("e"))
-		m.note = "Not today: read the story again and try tomorrow."
+		m.note.Text = "Not today: read the story again and try tomorrow."
 		v := m.View()
 		if h := lipgloss.Height(v); h > 24 {
-			t.Errorf("%s %s: the festival is %d rows tall on a 24-row window:\n%s", day, m.occ.Name, h, v)
+			t.Errorf("%s %s: the festival is %d rows tall on a 24-row window:\n%s", day, m.visit.Occ.Name, h, v)
 		}
 		if !strings.Contains(v, "esc back") || !strings.Contains(v, "Not today") {
 			t.Errorf("%s: the help line or the note is gone:\n%s", day, v)

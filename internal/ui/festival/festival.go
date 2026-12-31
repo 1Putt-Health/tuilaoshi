@@ -6,24 +6,15 @@
 package festival
 
 import (
-	"errors"
 	"fmt"
-	"math/rand"
 	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/therealsiege/tuilaoshi/internal/journey"
+	"github.com/therealsiege/tuilaoshi/internal/festivals"
 	"github.com/therealsiege/tuilaoshi/internal/ui"
 	"github.com/therealsiege/tuilaoshi/internal/wiki"
-)
-
-// Rewards: copper per question, and the festival's reward for both.
-const (
-	QuestionPay    = 20
-	FestivalPay    = 30
-	FestivalIngots = 1
 )
 
 // Model is the festivals screen.
@@ -32,20 +23,15 @@ type Model struct {
 	gkeys ui.GlobalKeys
 	now   func() time.Time
 
-	occ     journey.Occasion
-	on, ok  bool
-	states  map[string]wiki.QuestState
-	claimed bool
+	visit festivals.Visit
 
 	english  bool
 	asking   int // the question open, or -1
 	choices  []string
 	right    int
 	answered int // -1 until answered
-	added    int // festival words added to the reviews on this visit
 
-	note          string
-	noteGood      bool // the note is good news (the reward), not a warning
+	note          festivals.Note
 	width, height int
 	loadErr       error
 }
@@ -69,34 +55,10 @@ func (m Model) Busy() bool { return m.asking >= 0 }
 // Refresh finds the festival on now (or next), and while one is on adds
 // its words to the reviews.
 func (m Model) Refresh() Model {
-	m.occ, m.on, m.ok = journey.FestivalNow(m.now())
-	states, questErr := m.store.Quests(m.now())
-	col, colErr := m.store.Collection()
-	m.loadErr = errors.Join(questErr, colErr)
-	m.states, m.asking, m.note, m.noteGood = states, -1, "", false
-	m.claimed = false
-	for _, id := range col.Claimed {
-		if id == "festival:"+m.occ.Year() {
-			m.claimed = true
-		}
-	}
-	if m.on {
-		var words []wiki.Word
-		for _, w := range m.occ.Words {
-			words = append(words, wiki.Word{Chinese: w.Chinese, Pinyin: w.Pinyin, Meaning: w.Meaning})
-		}
-		n, err := m.store.AddFestivalWords(words, m.now())
-		m.added = n
-		m.loadErr = errors.Join(m.loadErr, err)
-		if m.loadErr == nil {
-			m = m.claim()
-		}
-	}
+	m.visit, m.note, m.loadErr = festivals.Open(m.store, m.now())
+	m.asking = -1
 	return m
 }
-
-// questID names a question of this year's festival.
-func (m Model) questID(i int) string { return fmt.Sprintf("festival:%s:q%d", m.occ.Year(), i) }
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	k, ok := msg.(tea.KeyMsg)
@@ -111,7 +73,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, ui.SwitchTo(ui.ViewDashboard)
 	case k.String() == "e":
 		m.english = !m.english
-	case m.on && len(k.String()) == 1 && k.String()[0] >= '1' && int(k.String()[0]-'1') < len(m.occ.Questions):
+	case m.visit.On && len(k.String()) == 1 && k.String()[0] >= '1' && int(k.String()[0]-'1') < len(m.visit.Occ.Questions):
 		return m.open(int(k.String()[0] - '1')), nil
 	}
 	return m, nil
@@ -119,25 +81,12 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 
 // open shows a question unless answered or closed for today.
 func (m Model) open(i int) Model {
-	switch m.states[m.questID(i)] {
-	case wiki.QuestDone:
-		m.note, m.noteGood = "Answered already.", false
-		return m
-	case wiki.QuestLocked:
-		m.note, m.noteGood = "Not today: read the story again and try tomorrow.", false
+	if why := m.visit.Refusal(i); why != "" {
+		m.note = festivals.Note{Text: why}
 		return m
 	}
-	q := m.occ.Questions[i]
-	rng := rand.New(rand.NewSource(m.now().UnixNano()))
-	order := rng.Perm(len(q.Choices))
-	m.choices = make([]string, len(q.Choices))
-	for j, o := range order {
-		m.choices[j] = q.Choices[o]
-		if o == 0 {
-			m.right = j
-		}
-	}
-	m.asking, m.answered, m.note, m.noteGood = i, -1, "", false
+	m.choices, m.right = m.visit.Shuffle(i, m.now().UnixNano())
+	m.asking, m.answered, m.note = i, -1, festivals.Note{}
 	return m
 }
 
@@ -147,10 +96,10 @@ func (m Model) updateQuestion(k tea.KeyMsg) Model {
 		if !leave {
 			return m
 		}
-		note, good := m.note, m.noteGood
+		note := m.note
 		m = m.Refresh()
-		if m.note == "" { // Refresh's own says what its claim did
-			m.note, m.noteGood = note, good
+		if m.note.Text == "" { // Refresh's own says what its claim did
+			m.note = note
 		}
 		return m
 	}
@@ -159,55 +108,23 @@ func (m Model) updateQuestion(k tea.KeyMsg) Model {
 		return m
 	}
 	picked := int(s[0] - '1')
-	id := m.questID(m.asking)
-	var err error
-	if picked != m.right {
-		err = m.store.FailQuest(id, m.now())
-	} else {
-		err = m.store.FinishQuest(id, wiki.Wallet{Tongqian: QuestionPay})
-	}
+	note, err := m.visit.Answer(m.store, m.asking, picked == m.right, m.now())
 	if err != nil {
-		m.note, m.noteGood = fmt.Sprintf("Not saved: %v. Answer again.", err), false
+		m.note = festivals.Note{Text: fmt.Sprintf("Not saved: %v. Answer again.", err)}
 		return m
 	}
-	m.answered, m.note, m.noteGood = picked, "", false
-	if picked != m.right {
-		return m
-	}
-	m.states[id] = wiki.QuestDone
-	return m.claim()
-}
-
-// claim pays the festival's reward once every question is answered. One
-// that can't be saved is claimed again when the screen is next refreshed.
-func (m Model) claim() Model {
-	if m.claimed {
-		return m
-	}
-	for i := range m.occ.Questions {
-		if m.states[m.questID(i)] != wiki.QuestDone {
-			return m
-		}
-	}
-	paid, err := m.store.Claim("festival:"+m.occ.Year(), wiki.Wallet{Tongqian: FestivalPay, Yuanbao: FestivalIngots})
-	switch {
-	case err != nil:
-		m.note, m.noteGood = fmt.Sprintf("The festival's reward wasn't saved: %v. Open Festivals again to try again.", err), false
-	case paid:
-		m.claimed = true
-		m.note, m.noteGood = fmt.Sprintf("%s快乐! The festival's reward: +%d 铜钱 +%d 元宝", m.occ.Name, FestivalPay, FestivalIngots), true
-	}
+	m.answered, m.note = picked, note
 	return m
 }
 
 // Hear is the festival's Chinese, to read aloud: the question open, or its
 // story.
 func (m Model) Hear() string {
-	if !m.ok {
+	if !m.visit.OK {
 		return ""
 	}
 	if m.asking >= 0 {
-		return m.occ.Questions[m.asking].Question
+		return m.visit.Occ.Questions[m.asking].Question
 	}
-	return m.occ.Text
+	return m.visit.Occ.Text
 }

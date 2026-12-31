@@ -144,6 +144,8 @@ final class Engine {
             if args.contains("-force-encounter") { handle?.core.forceEncounters(true) }
             // UI tests fix which villager is the Fiery Eyes demon (-rumour-demon N, Debug only).
             if let d = Account.testArgument("-rumour-demon"), let n = Int(d) { handle?.core.setRumourDemon(n) }
+            // UI tests visit a festival on its day (-festival-day 2026-12-22, Debug only).
+            if let day = Account.testArgument("-festival-day") { try await call { try $0.core.setFestivalDay(day) } }
             if args.contains("-boss-first") { handle?.core.bossFirst(true) }
             // UI tests hear and answer a chapter the storyteller told without Claude.
             if args.contains("-fresh-progress"), args.contains("-story-sample") {

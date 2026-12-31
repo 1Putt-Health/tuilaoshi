@@ -14,8 +14,8 @@ import (
 // shows reports whether the view has the note, wrapped, in style's colour.
 func shows(m Model, style lipgloss.Style) bool {
 	var note strings.Builder
-	m.para(&note, style, m.note)
-	return m.note != "" && strings.Contains(m.View(), strings.TrimSuffix(note.String(), "\n"))
+	m.para(&note, style, m.note.Text)
+	return m.note.Text != "" && strings.Contains(m.View(), strings.TrimSuffix(note.String(), "\n"))
 }
 
 // A save that fails is shown as a warning, not in the colour of good news;
@@ -34,14 +34,14 @@ func TestOnlyTheRewardIsShownAsGoodNews(t *testing.T) {
 	}
 	restore()
 
-	for i := range m.occ.Questions {
+	for i := range m.visit.Occ.Questions {
 		if i > 0 { // the first is still open
 			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 			m, _ = m.Update(press(string(rune('1' + i))))
 		}
 		m, _ = m.Update(press(string(rune('1' + m.right))))
 	}
-	if !m.claimed || !shows(m, ui.SuccessStyle) {
+	if !m.visit.Claimed || !shows(m, ui.SuccessStyle) {
 		t.Errorf("the reward, not shown as good news on the question:\n%s", m.View())
 	}
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -50,6 +50,6 @@ func TestOnlyTheRewardIsShownAsGoodNews(t *testing.T) {
 	}
 	m, _ = m.Update(press("1"))
 	if !shows(m, ui.WarningStyle) {
-		t.Errorf("%q, not shown as a warning:\n%s", m.note, m.View())
+		t.Errorf("%q, not shown as a warning:\n%s", m.note.Text, m.View())
 	}
 }

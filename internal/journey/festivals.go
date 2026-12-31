@@ -10,6 +10,7 @@ import (
 type Festival struct {
 	ID           string             `yaml:"id"`
 	Name         string             `yaml:"name"`
+	Pinyin       string             `yaml:"pinyin"`
 	English      string             `yaml:"english"`
 	Dates        []string           `yaml:"dates"` // YYYY-MM-DD, one per year
 	WindowBefore int                `yaml:"window_before"`
@@ -17,6 +18,7 @@ type Festival struct {
 	Desc         string             `yaml:"desc"`
 	Words        []FestivalWord     `yaml:"words"`
 	Text         string             `yaml:"text"`
+	TextPinyin   string             `yaml:"text_pinyin"` // a line for each of Text's
 	TextEnglish  string             `yaml:"text_english"`
 	Questions    []FestivalQuestion `yaml:"questions"`
 }
@@ -30,8 +32,10 @@ type FestivalWord struct {
 
 // FestivalQuestion asks about the festival's text; the right choice is first.
 type FestivalQuestion struct {
-	Question string   `yaml:"question"`
-	Choices  []string `yaml:"choices"`
+	Question      string   `yaml:"question"`
+	Pinyin        string   `yaml:"pinyin"`
+	Choices       []string `yaml:"choices"`
+	ChoicesPinyin []string `yaml:"choices_pinyin"`
 }
 
 // Occasion is one year's festival: the festival and its date.

@@ -52,6 +52,65 @@ final class CampScreensUITests: XCTestCase {
         }
     }
 
+    /// On the solstice the festival's story is read, and a right answer pays.
+    func testAFestivalsQuestionPays() throws {
+        let app = camp("12", ["-festival-day", "2026-12-22"])
+        let name = app.descendants(matching: .any)["festival.name"]
+        XCTAssertTrue(open(app, "festival", showing: name), "the festival should open")
+        XCTAssertEqual(name.label, "冬至快乐！")
+        save(app, "festival-day")
+        let question = app.buttons["festival.question.0"]
+        reach(question, app)
+        save(app, "festival-questions")
+        let right = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "夜晚最长")).firstMatch
+        XCTAssertTrue(tap(question, opens: right), "the choices should show")
+        save(app, "festival-asked")
+        reach(right, app)
+        right.tap()
+        let verdict = app.staticTexts["festival.verdict"]
+        for _ in 0..<4 where !verdict.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) } // below a small phone's fold
+        XCTAssertTrue(verdict.waitForExistence(timeout: 10), "the answer should be judged")
+        XCTAssertEqual(verdict.label, "Right! +20 铜钱")
+        save(app, "festival-answered")
+    }
+
+    /// Between festivals the next one is counted down to.
+    func testTheNextFestivalIsAhead() throws {
+        let app = camp("12", ["-festival-day", "2026-11-23"])
+        let when = app.staticTexts["festival.when"]
+        XCTAssertTrue(open(app, "festival", showing: when), "the festival should open")
+        XCTAssertEqual(when.label, "22 Dec 2026 · in 29 days")
+        save(app, "festival-ahead")
+    }
+
+    /// The journey log: a demon opens on its own page, and the stories
+    /// reached can be read.
+    func testTheJourneyLog() throws {
+        let app = camp("12")
+        let demon = app.buttons["log.demon.混世魔王"]
+        XCTAssertTrue(open(app, "log", showing: demon), "the bestiary should list the demons")
+        save(app, "log-bestiary")
+        XCTAssertTrue(tap(demon, opens: app.descendants(matching: .any)["demon.portrait"]), "a demon should open")
+        save(app, "log-demon")
+        let stories = app.buttons["故事 Stories"]
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), opens: stories), "back at the log")
+        XCTAssertTrue(tap(stories, opens: app.descendants(matching: .any)["log.passage.1"]), "the first story should be unlocked")
+        save(app, "log-stories")
+    }
+
+    /// Opens one of the places further down camp's page, and waits for what it shows.
+    private func open(_ app: XCUIApplication, _ door: String, showing shown: XCUIElement) -> Bool {
+        let row = app.buttons["door.\(door)"], foot = app.buttons["door.road"]
+        move(atMost: 20, until: { row.isHittable && row.frame.maxY <= foot.frame.minY }, by: { drag(app) })
+        return tap(row, opens: shown)
+    }
+
+    /// Scrolls a list until row can be tapped.
+    private func reach(_ row: XCUIElement, _ app: XCUIApplication) {
+        move(atMost: 12, until: { row.exists && row.isHittable }, by: { app.swipeUp(velocity: .slow) })
+        XCTAssertTrue(row.isHittable, "\(row) should scroll into reach")
+    }
+
     /// Camp on a fresh install that has reached stage, silent.
     private func camp(_ stage: String, _ arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
