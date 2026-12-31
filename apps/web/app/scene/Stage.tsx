@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { setMotion, useMotion } from "./useMotion";
+import { stopMotion, useMotion } from "./useMotion";
 
-/** The canvas behind the home page, and the button that stops it. */
+/** The canvas behind the home page. */
 export function Stage() {
   const on = useMotion();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -13,11 +13,10 @@ export function Stage() {
     const el = canvas.current;
     let left = false;
     let stop = () => {};
-    const plain = () => setMotion(false, false);
     import("./engine")
-      .then(({ start }) => start(el, () => void (document.documentElement.dataset.drawn = "yes"), plain))
+      .then(({ start }) => start(el, () => void (document.documentElement.dataset.drawn = "yes"), stopMotion))
       .then((s) => (left ? s() : (stop = s)))
-      .catch(() => !left && plain());
+      .catch(() => !left && stopMotion());
     return () => {
       left = true;
       delete document.documentElement.dataset.drawn;
@@ -25,13 +24,5 @@ export function Stage() {
     };
   }, [on]);
 
-  return (
-    <>
-      {/* A canvas keeps its first WebGL context, so turning motion back on needs a new one. */}
-      <canvas key={String(on)} ref={canvas} className="stage" aria-hidden="true" />
-      <button type="button" className="motion" aria-pressed={on} onClick={() => setMotion(!on)}>
-        3D: {on ? "on" : "off"}
-      </button>
-    </>
-  );
+  return <canvas ref={canvas} className="stage" aria-hidden="true" />;
 }

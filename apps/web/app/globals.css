@@ -130,10 +130,7 @@ ol { list-style: none; margin: 0; padding: 0; }
    scenes set data-drawn once the canvas can be seen. Each scene's section keeps a
    plain cover in its own colours over the canvas until its scene is drawn (data-lit),
    and the still pictures never show: one fading into the other shows a seam. */
-.stage, .motion, .way { display: none; }
-[data-can] .motion { display: inline-flex; position: fixed; z-index: 3; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); align-items: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: #0f333ad9; color: #fff; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
-[data-motion]:not([data-drawn]) .motion { visibility: hidden; }
-[data-can] .home ~ .foot { padding-bottom: 76px; }
+.stage, .way { display: none; }
 [data-motion] .stage { display: block; position: fixed; z-index: -1; inset: 0; width: 100%; height: 100vh; height: 100lvh; visibility: hidden; }
 [data-drawn] .stage { visibility: visible; }
 [data-motion] [data-scene] { isolation: isolate; position: relative; background: none; }
