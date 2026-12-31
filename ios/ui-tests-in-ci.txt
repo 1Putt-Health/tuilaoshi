@@ -1,0 +1,6 @@
+# The iPhone screen tests GitHub runs on every change to the app, one to a
+# line: a class in ios/UITests, or Class/testName. Each runs on the smallest and
+# a usual iPhone, so a slow one costs its time twice. Adding a line is free;
+# taking one out stops at the guard (scripts/ci/guard.py) until Clint agrees.
+CampScreensUITests
+ChapterUITests
