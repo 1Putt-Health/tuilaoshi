@@ -79,3 +79,39 @@ func TestANightmaresIngotIsSavedWithItsRecord(t *testing.T) {
 		t.Errorf("purse %+v after a nightmare's first win, want one ingot more than %+v", after, before)
 	}
 }
+
+// #951: a spirit, an Inner Demon or a nightmare first beaten on two devices
+// before they sync pays its reward once, and each fight's copper is kept.
+func TestAFirstWinOnTwoDevicesPaysItsRewardOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		f      For
+		reward int // copper paid once
+	}{
+		"spirit":      {For{Spirit: true}, 0},
+		"inner demon": {For{Inner: true}, InnerDemonPay},
+		"nightmare":   {For{Nightmare: "白骨精"}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			devices := map[string]*wiki.Store{"studio": testWiki(t, 4, 0), "phone": testWiki(t, 4, 0)}
+			b := rpg.NewSoldierBattle(nil, journey.SoldiersAt(1)[0], 0)
+			b.Enemy.HP, b.Answered, b.CorrectHits = 0, 3, 3
+			for _, s := range devices {
+				if _, err := Pay(s, b, tc.f, wiki.Wallet{}, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, d := range []string{"studio", "phone", "studio"} {
+				if err := devices[d].Sync(root, d); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := wiki.Wallet{Tongqian: 2*b.WinCoins() + tc.reward, Yuanbao: 1}
+			for d, s := range devices {
+				if got, err := s.Wallet(); err != nil || got != want {
+					t.Errorf("%s: %+v (%v), want %+v", d, got, err, want)
+				}
+			}
+		})
+	}
+}

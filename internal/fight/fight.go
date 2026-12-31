@@ -140,16 +140,23 @@ func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet, fresh bool
 	if f.Stage != nil && f.Stage.Boss != nil && f.LastFoe && won {
 		pay.Yuanbao = 1
 	}
-	if f.Spirit && won {
-		pay.Yuanbao = 1 // a spirit appears only until it is first beaten
-	}
 	// A first win's record and the pay are saved in one write, so a failed
 	// save can't mark the reward taken without paying it. owed is the pay
 	// not yet saved.
 	owed := pay
+	if f.Spirit && won { // it appears only until it is first beaten
+		ingot := wiki.Wallet{Yuanbao: 1}
+		first, err := store.ClaimWin("spirit:"+b.Enemy.Chinese, ingot, owed)
+		if err != nil {
+			return paid, err
+		}
+		if first {
+			pay, owed = plus(pay, ingot), wiki.Wallet{}
+		}
+	}
 	if f.Inner && won {
 		bonus := wiki.Wallet{Tongqian: InnerDemonPay, Yuanbao: 1}
-		first, err := store.Claim("innerdemon:"+journey.WeekID(time.Now()), plus(owed, bonus))
+		first, err := store.ClaimWin("innerdemon:"+journey.WeekID(time.Now()), bonus, owed)
 		if err != nil {
 			return paid, err
 		}
@@ -162,7 +169,7 @@ func Pay(store *wiki.Store, b *rpg.Battle, f For, before wiki.Wallet, fresh bool
 		if pay.Yuanbao == 0 {
 			bonus.Yuanbao = 1
 		}
-		first, err := store.RecordNightmare(f.Nightmare, plus(owed, bonus))
+		first, err := store.RecordNightmare(f.Nightmare, bonus, owed)
 		if err != nil {
 			return paid, err
 		}
