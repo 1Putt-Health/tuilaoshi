@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Gives the built 3D game its clean look: plain colours, one soft step of
-light, rounder stones, fuller grass, steps that hold the ground, no ink lines
-on Monkey King and the scribe.
+light, rounder stones, fuller grass, steps that hold the ground, no ink lines.
 
   scripts/ios-game-look.py [FOLDER]     default: ios/chapter
 
 scripts/ios-game.py runs this on every game it packs. Run it by hand on a game
-packed before it existed; a second run changes nothing. It edits the built
+packed before it existed, or before part 2 did; a second run changes nothing. It edits the built
 pages, since the game's source isn't in this repo: every edit names the text it
 replaces, and one that doesn't fit stops the script before any file is written.
 In a browser, `globalThis.HQ=false` before the game loads draws the old look.
@@ -16,16 +15,19 @@ from pathlib import Path
 
 folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / 'ios' / 'chapter'
 ready = {}  # path: its new text
+skip = False  # the game has this part already
 
 
 def change(name, edits):
     """Makes the edits in every chapter's copy of s/name.*.js. An edit is
     (old, new), or a list of them when the chapters differ: one must fit."""
+    if skip:
+        return
     files = sorted(folder.glob(f's/{name}.*.js'))
     if not files:
         sys.exit(f'ios-game-look: no s/{name}.*.js in {folder}')
     for f in files:
-        text = f.read_text(encoding='utf8')
+        text = ready.get(f) or f.read_text(encoding='utf8')
         for edit in edits:
             if callable(edit):
                 text = edit(text, f.name)
@@ -38,11 +40,13 @@ def change(name, edits):
         ready[f] = text
 
 
-paints = sorted(folder.glob('s/paint.*.js'))
-if paints and all('export const HQ=' in f.read_text(encoding='utf8') for f in paints):
-    print(f'{folder}: has the clean look already')
-    sys.exit()
+def has(name, mark):
+    files = list(folder.glob(f's/{name}.*.js'))
+    return bool(files) and all(mark in f.read_text(encoding='utf8') for f in files)
 
+
+# ===== Part 1: light, ground, grass, stones, steps; Monkey King and the scribe
+skip = has('paint', 'export const HQ=')
 # ---------- paint
 SMOOTH='''
 export const HQ=globalThis.HQ!==false,GPU={};
@@ -232,6 +236,36 @@ change('game',[
  ('for(const s of soft)s.setSize(','if(aoT)for(const s of aoT)s.setSize(Math.ceil(w*d/2),Math.ceil(h*d/2));for(const s of soft)s.setSize('),
  ('  pass(P.post,null);ink()}','  if(aoT&&PU.uClean.value<.99){const A=P.mAO.uniforms,b=P.mBlur.uniforms,t=Math.tan(cam.fov*Math.PI/360),W=main.width,H=main.height;A.z.value=main.depthTexture;A.uP.value.set(t*cam.aspect,t);A.uRes.value.set(W,H);pass(P.mAO,aoT[0]);b.a.value=aoT[0].texture;b.uD.value.set(2/W,0);pass(P.mBlur,aoT[1]);b.a.value=aoT[1].texture;b.uD.value.set(0,2/H);pass(P.mBlur,aoT[0])}\n  pass(P.post,null);ink()}'),
 ])
+# ===== Part 2: everyone else
+skip = has('people', 'const even=')
+KEEP=r""" // where the painting is a pattern (armour, embroidery) rather than a wash, F keeps it
+ if(o.keep){for(let i=0;i<m;i++)F[i]=Math.hypot(C[i*3]-C0[i*3],C[i*3+1]-C0[i*3+1],C[i*3+2]-C0[i*3+2]);for(let z=0;z<10;z++){const G=F.slice();for(let i=0;i<m;i++){let s=0;for(let e=st[i];e<st[i+1];e++)s+=G[L[e]];F[i]=G[i]*.4+.6*s/(st[i+1]-st[i]||1)}}for(let i=0;i<m;i++)F[i]=Math.min(1,Math.max(0,(F[i]-o.keep)/o.keep))}
+"""
+change('paint',[
+ # clean(x,part): 8 and 9 are the one-mesh people. 9 looks at the painting a little blurred, so lone brush marks go; 8 keeps most of the painting, for faces painted on
+ ("'texture(uMap,vUv).rgb;{vec3 t=a,q=vP.rgb;float d=length(t-q);a=mix(q,t,max(smoothstep(.16,.34,d)*(1.-vP.a),0.));}');x.fragmentShader=x.fragmentShader.replace(",
+  "`texture(uMap,vUv).rgb;{vec3 t=a,q=vP.rgb;float d=length(${part==9?'textureLod(uMap,vUv,2.2).rgb':'t'}-q);a=mix(q,t,${part==9?'max(smoothstep(.16,.34,d),vP.a)':part==8?'smoothstep(.03,.12,d)':'max(smoothstep(.16,.34,d)*(1.-vP.a),0.)'});}`);if(!(part>7))x.fragmentShader=x.fragmentShader.replace("),
+ (" for(let z=0;z<(o.paint??14);z++){"," const C0=o.keep&&C.slice();for(let z=0;z<(o.paint??14);z++){"),
+ (" for(let z=0;z<(o.shape??4);z++){",KEEP+" for(let z=0;z<(o.shape??4);z++){"),
+ # no ink lines round people, animals or what they carry
+ ("export const mEdge=edge(0),mEdgeHero=edge(1);","export const mEdge=edge(0),mEdgeHero=edge(1);if(HQ)mEdge.visible=mEdgeHero.visible=false;"),
+])
+# the little monkeys too, not only their king
+change('monkey',[lambda text, name: text.replace("P.HQ&&kd==null&&q!='face'","P.HQ&&q!='face'").replace("P.HQ&&k.kid==null&&q!='face'","P.HQ&&q!='face'")])
+EVEN="const even=(k,m)=>{if(!k.even){k.even=1;const g=k.g,n=g.attributes.normal,q=new Float32Array(n.count*3);for(let i=0;i<n.count;i++){q[i*3]=n.getX(i);q[i*3+1]=n.getY(i);q[i*3+2]=n.getZ(i)}const N=new T.BufferAttribute(q,3);g.setAttribute('normal',N);k.lo.setAttribute('normal',N);P.tidy({g,far:k.lo,rest:g.attributes.position.array.slice(),nor0:q.slice()},k.map2||k.map,{shape:3,soft:3,paint:12,keep:.045})}return P.clean(m,k.face?.uFaces.value.image?.width>1?9:8)};\n"
+change('people',[
+ # one mesh each, smoothed the first time that person appears
+ ("[m,hero?P.mEdgeHero:P.mEdge].map(","[P.HQ?even(k,m):m,hero?P.mEdgeHero:P.mEdge].map("),
+ ("export class Actor{",EVEN+"export class Actor{"),
+])
+# ---------- animals
+change('tiger',[(",.0035,.016);'});",",.0035,.016);'});if(P.HQ)edge.visible=false;")])
+change('horses',[("+'w.xyz+=vN*clamp(distance(w.xyz,cameraPosition)*.0012,.0035,.016);'});","+'w.xyz+=vN*clamp(distance(w.xyz,cameraPosition)*.0012,.0035,.016);'});if(P.HQ)edge.visible=false;")])
+change('dragon',[(",.006,.05);',defines:{HERO:1}});",",.006,.05);',defines:{HERO:1}});if(P.HQ)ink.visible=false;")])
+
+if not ready:
+    print(f'{folder}: has the clean look already')
+    sys.exit()
 for f, text in ready.items():
     f.write_text(text, encoding='utf8')
 print(f'{folder}: clean look put in {len(ready)} files')
