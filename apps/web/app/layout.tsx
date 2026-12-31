@@ -10,7 +10,9 @@ const latin = localFont({
     { path: "../fonts/alegreya-700.woff2", weight: "700" },
   ],
   variable: "--latin",
-  fallback: ["Georgia", "serif"],
+  // No system font here: a Mac's serif has Chinese and tone marks of its own, and would
+  // draw them before the two fonts below get to. globals.css ends with the system ones.
+  adjustFontFallback: false,
 });
 // Pinyin's tone marks (ǎ, ǐ, ǒ) are in Alegreya's extended set.
 const pinyin = localFont({
