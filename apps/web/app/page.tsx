@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
 import bestiary from "@/images/bestiary.jpg";
 import demon from "@/images/demon.jpg";
@@ -8,6 +9,8 @@ import monkey from "@/images/monkey-sun.jpg";
 import use from "@/images/use.jpg";
 import write from "@/images/write.jpg";
 import { chapters } from "@/lib/chapters";
+import { Pad } from "./scene/Pad";
+import { Stage } from "./scene/Stage";
 
 const steps: { title: string; text: string; picture: StaticImageData; alt: string }[] = [
   {
@@ -53,8 +56,9 @@ const screens: { title: string; text: string; picture: StaticImageData; alt: str
 
 export default function Home() {
   return (
-    <main>
-      <section className="hero">
+    <main className="home">
+      <Stage />
+      <section className="hero" data-scene="hero">
         <Image className="hero-art" src={monkey} alt="The young Monkey King, grinning, in front of a huge pale sun" preload sizes="(max-width: 760px) 100vw, 60vw" />
         <div className="hero-text">
           <h1>The video game that teaches you Mandarin</h1>
@@ -64,15 +68,23 @@ export default function Home() {
       </section>
 
       <section className="play" aria-labelledby="play">
-        <Image src={fight} alt="A fight in the Dragon King’s palace: the Monkey King dodges two giant crabs as the word 左 (zuǒ), left, appears, with hearts at the top and buttons to jump and hit" sizes="(max-width: 1000px) 100vw, 62vw" />
+        <Image className="tilt" src={fight} alt="A fight in the Dragon King’s palace: the Monkey King dodges two giant crabs as the word 左 (zuǒ), left, appears, with hearts at the top and buttons to jump and hit" sizes="(max-width: 1000px) 100vw, 62vw" />
         <div>
           <h2 id="play">Run, jump and fight in Chinese</h2>
           <p>Two crabs charge. The scribe shouts 左 (zuǒ), left, and you dodge left. Fill the brush with ink, write a power word, and strike.</p>
         </div>
       </section>
 
-      <section className="fire" aria-labelledby="how">
-        <h2 id="how">Every new word does something</h2>
+      <section className="word" data-scene="word" aria-labelledby="how">
+        <div>
+          <h2 id="how">Every new word does something</h2>
+          <p>Try one. Write the word with your finger or your mouse, and see what it does.</p>
+        </div>
+        <Pad />
+      </section>
+
+      <section className="fire" aria-labelledby="game">
+        <h2 id="game">In the game, you hear it, write it and use it</h2>
         <ol className="steps">
           {steps.map((s) => (
             <li key={s.title}>
@@ -89,18 +101,33 @@ export default function Home() {
         <p className="lead">
           <span lang="zh-Hans">西游记</span> (Xīyóu Jì), in eight chapters, from the stone egg to the river of sand. More stories will follow.
         </p>
-        <ol className="chapters">
-          {chapters.map((c) => (
-            <li key={c.zh}>
-              <Image src={c.picture} alt={c.alt} sizes="(max-width: 560px) 100vw, (max-width: 1000px) 50vw, 25vw" />
-              <h3>
-                <span lang="zh-Hans">{c.zh}</span>
-                <span className="py" lang="zh-Latn">{c.py}</span>
-              </h3>
-              <p>{c.en}</p>
-            </li>
-          ))}
-        </ol>
+      </section>
+
+      <section className="flight" data-scene="road" aria-label="The eight chapters">
+        <div className="screen">
+          <ol className="chapters">
+            {chapters.map((c, i) => (
+              <li key={c.zh} data-up={i === 0 || undefined}>
+                <Image src={c.picture} alt={c.alt} sizes="(max-width: 560px) 100vw, (max-width: 1000px) 50vw, 25vw" />
+                <h3>
+                  <span lang="zh-Hans">{c.zh}</span>
+                  <span className="py" lang="zh-Latn">{c.py}</span>
+                </h3>
+                <p>{c.en}</p>
+              </li>
+            ))}
+          </ol>
+          <nav className="way" aria-label="Chapters">
+            {chapters.map((c, i) => (
+              <a key={c.zh} href={`#chapter-${i + 1}`} aria-label={`Chapter ${i + 1}: ${c.en}`}>
+                {i + 1}
+              </a>
+            ))}
+          </nav>
+        </div>
+        {chapters.map((c, i) => (
+          <span key={c.zh} id={`chapter-${i + 1}`} className="stop" style={{ "--i": i } as CSSProperties} />
+        ))}
       </section>
 
       <section className="between" aria-labelledby="between">

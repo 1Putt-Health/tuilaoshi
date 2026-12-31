@@ -2,7 +2,7 @@
 
 One Next.js app with two parts, deployed as one Vercel project at www.tuilaoshi.app:
 
-- **The website:** the home page, `/support` and `/privacy` (the App Store asks for the last two). Static pages, no cookies, no analytics.
+- **The website:** the home page, `/support` and `/privacy` (the App Store asks for the last two). Static pages, no cookies, no analytics. The home page has three.js scenes behind it.
 - **The game's server:** route handlers under `app/api`. It signs people in, syncs progress between their devices, serves the course content the phone downloads, and forwards the game's Claude calls so the API key stays on the server.
 
 ## Website
@@ -11,6 +11,8 @@ One Next.js app with two parts, deployed as one Vercel project at www.tuilaoshi.
 - **Support address.** `lib/support.ts`. Cloudflare's Email Routing forwards it.
 - **Chinese text.** The brush-style font holds only the characters in use. After adding Chinese, run `scripts/font.py` (its first lines say how); a test fails until you do.
 - **Pictures.** `images/` are the game's own: the app icon's painting, the chapter map's pictures and screens from the chapters, plus three screens of the iPhone camp.
+- **3D scenes.** `app/scene/`. One canvas is fixed behind the home page and `engine.ts` draws each `data-scene` section's scene where that section is: the Monkey King (`hero.ts`), the word you write (`Pad.tsx`) and the walk through the chapters. The paintings are cut into a place, its figures and a small map of how near each part is (`images/scene/`, listed in `lib/layers.ts`); a new chapter needs all three. With less motion asked for, no WebGL, no scripts, or 3D turned off by the button, the page is the plain one, and nothing in `images/scene/` is downloaded.
+- **Stroke order.** `lib/strokes.ts` comes from hanzi-writer-data, under the Arphic Public License in `fonts/`.
 - **Fonts.** Alegreya and LXGW WenKai Screen, both SIL Open Font License; the licences are in `fonts/`.
 
 ## Routes
