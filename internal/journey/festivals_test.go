@@ -1,20 +1,37 @@
 package journey
 
 import (
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/therealsiege/tuilaoshi/internal/pinyin"
 )
 
 func TestFestivalsAreCompleteAndCoverNextYear(t *testing.T) {
+	spelt := func(id string, lines, readings []string) {
+		if len(lines) != len(readings) {
+			t.Errorf("festival %s has %d lines and pinyin for %d: %q", id, len(lines), len(readings), lines)
+			return
+		}
+		for i, l := range lines {
+			if pinyin.ForHan(l, readings[i]) == nil {
+				t.Errorf("festival %s: the pinyin %q isn't a syllable a character of %q", id, readings[i], l)
+			}
+		}
+	}
 	nextYear := time.Now().Year() + 1
 	for _, f := range content.Festivals {
 		if f.Name == "" || f.English == "" || f.Desc == "" || f.Text == "" || f.TextEnglish == "" || len(f.Words) < 6 || len(f.Questions) < 2 {
 			t.Errorf("festival %s is incomplete", f.ID)
 		}
+		spelt(f.ID, []string{f.Name}, []string{f.Pinyin})
+		spelt(f.ID, strings.Split(strings.TrimSpace(f.Text), "\n"), strings.Split(strings.TrimSpace(f.TextPinyin), "\n"))
 		for _, q := range f.Questions {
 			if len(q.Choices) < 3 {
 				t.Errorf("festival %s question %q has %d choices", f.ID, q.Question, len(q.Choices))
 			}
+			spelt(f.ID, append([]string{q.Question}, q.Choices...), append([]string{q.Pinyin}, q.ChoicesPinyin...))
 		}
 		covered := false
 		for _, d := range f.Dates {

@@ -38,6 +38,8 @@ struct Festival: Decodable, Equatable, Sendable {
     let asking: Asking?
     let note: String?
     let noteGood: Bool?
+    /// The words of each line of Chinese here, by the pinyin written for it.
+    let gloss: [String: [Reading.Token]]
 }
 
 extension Engine {
@@ -91,7 +93,7 @@ struct FestivalView: View {
     private func heading(_ f: Festival) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                ChineseText(text: f.on ? "\(f.name)快乐！" : f.name, size: 34).accessibilityIdentifier("festival.name")
+                line(f.on ? "\(f.name)快乐！" : f.name, 34, f).accessibilityIdentifier("festival.name")
                 Text(f.english).font(.headline)
                 Text(f.on ? "Today" : "\(f.date) · in \(f.days) day\(f.days == 1 ? "" : "s")")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(f.on ? Theme.deepCinnabar : Theme.deepOchre)
@@ -110,7 +112,7 @@ struct FestivalView: View {
     private func story(_ f: Festival) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(f.story, id: \.self) { ChineseText(text: $0, size: 20) }
+                ForEach(f.story, id: \.self) { line($0, 20, f) }
             }
             Toggle("English", isOn: $english).font(.subheadline).accessibilityIdentifier("festival.english")
             if english, let e = f.storyEnglish { Text(e).font(.callout).foregroundStyle(Theme.soft) }
@@ -128,7 +130,7 @@ struct FestivalView: View {
         Section {
             ForEach(Array(f.questions.enumerated()), id: \.offset) { i, q in
                 Button { Task { await load { try await engine.festivalAsk(i) } } } label: {
-                    row(q.text) {
+                    row(q.text, f) {
                         switch q.state {
                         case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.deepJade).accessibilityLabel("Answered")
                         case "locked": Text("tomorrow").font(.caption.weight(.semibold)).foregroundStyle(Theme.deepOchre)
@@ -153,10 +155,10 @@ struct FestivalView: View {
 
     private func question(_ a: Festival.Asking, _ f: Festival) -> some View {
         Section {
-            ChineseText(text: a.question, size: 24).accessibilityIdentifier("festival.asked")
+            line(a.question, 24, f).accessibilityIdentifier("festival.asked")
             ForEach(Array(a.choices.enumerated()), id: \.offset) { i, c in
                 Button { Task { await load { try await engine.festivalAnswer(i) } } } label: {
-                    row(c) {
+                    row(c, f) {
                         if i == a.right {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.deepJade).accessibilityLabel("The right answer")
                         } else if i == a.answered {
@@ -180,11 +182,15 @@ struct FestivalView: View {
         }
     }
 
+    private func line(_ chinese: String, _ size: CGFloat, _ f: Festival) -> ChineseText {
+        ChineseText(text: chinese, size: size, glossed: f.gloss[chinese])
+    }
+
     /// A line of Chinese that can be tapped as a whole: its words don't take
     /// the tap for their glosses.
-    private func row(_ chinese: String, @ViewBuilder end: () -> some View) -> some View {
+    private func row(_ chinese: String, _ f: Festival, @ViewBuilder end: () -> some View) -> some View {
         HStack {
-            ChineseText(text: chinese, size: 20).allowsHitTesting(false)
+            line(chinese, 20, f).allowsHitTesting(false)
             Spacer(minLength: 8)
             end()
         }

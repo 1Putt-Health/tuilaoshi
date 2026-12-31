@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/therealsiege/tuilaoshi/internal/festivals"
+	"github.com/therealsiege/tuilaoshi/internal/journey"
+	"github.com/therealsiege/tuilaoshi/internal/model"
+	"github.com/therealsiege/tuilaoshi/internal/pinyin"
 	"github.com/therealsiege/tuilaoshi/internal/wiki"
 )
 
@@ -52,6 +55,9 @@ type festivalJSON struct {
 	Asking      *festivalAsking    `json:"asking,omitempty"`
 	Note        string             `json:"note,omitempty"`
 	NoteGood    bool               `json:"noteGood,omitempty"`
+	// Gloss is the words of each line of Chinese above (the name, its
+	// greeting, the story, the questions), by the pinyin written for it.
+	Gloss map[string][]token `json:"gloss"`
 }
 
 // openFestival is the festivals screen between calls.
@@ -152,7 +158,7 @@ func (c *Core) FestivalAnswer(i int) (string, error) {
 func (c *Core) festivalOut() (string, error) {
 	f := c.festival
 	v, o := f.visit, f.visit.Occ
-	out := festivalJSON{Story: []string{}, Words: []festivalWord{}, Questions: []festivalQuestion{},
+	out := festivalJSON{Story: []string{}, Words: []festivalWord{}, Questions: []festivalQuestion{}, Gloss: map[string][]token{},
 		QuestionPay: festivals.QuestionPay, FestivalPay: festivals.FestivalPay, Ingots: festivals.FestivalIngots,
 		Note: f.note.Text, NoteGood: f.note.Good}
 	if !v.OK {
@@ -164,11 +170,24 @@ func (c *Core) festivalOut() (string, error) {
 	for _, w := range o.Words {
 		out.Words = append(out.Words, festivalWord{w.Chinese, w.Pinyin, w.Meaning})
 	}
+	gloss, err := c.glosser(festivalVocab(o.Words), pinyin.NewDict())
+	if err != nil {
+		return "", err
+	}
+	greeting := o.Name + "快乐！"
+	out.Gloss[o.Name], out.Gloss[greeting] = gloss(o.Name, o.Pinyin), gloss(greeting, o.Pinyin+" kuàilè!")
 	if !v.On {
 		return marshal(out)
 	}
 	out.Story, out.StoryEN = strings.Split(strings.TrimSpace(o.Text), "\n"), strings.TrimSpace(o.TextEnglish)
+	for i, py := range strings.Split(strings.TrimSpace(o.TextPinyin), "\n") {
+		out.Gloss[out.Story[i]] = gloss(out.Story[i], py)
+	}
 	for i, q := range o.Questions {
+		out.Gloss[q.Question] = gloss(q.Question, q.Pinyin)
+		for j, choice := range q.Choices {
+			out.Gloss[choice] = gloss(choice, q.ChoicesPinyin[j])
+		}
 		state := "open"
 		switch v.State(i) {
 		case wiki.QuestDone:
@@ -186,4 +205,14 @@ func (c *Core) festivalOut() (string, error) {
 		}
 	}
 	return marshal(out)
+}
+
+// festivalVocab is the journey's story words, and the festival's own, whose
+// meanings win.
+func festivalVocab(words []journey.FestivalWord) []model.Card {
+	vocab := journey.StoryGlossary()
+	for _, w := range words {
+		vocab = append(vocab, model.Card{Chinese: w.Chinese, Pinyin: w.Pinyin, English: w.Meaning})
+	}
+	return vocab
 }

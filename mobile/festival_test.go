@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/therealsiege/tuilaoshi/internal/journey"
 )
 
 func festivalOn(t *testing.T, c *Core, day string) festivalJSON {
@@ -103,5 +105,54 @@ func TestAFestivalAnswerThatCantBeSavedIsAskedAgain(t *testing.T) {
 	f = decode[festivalJSON](t)(c.FestivalAnswer(c.festival.right))
 	if w, err := c.store.Wallet(); err != nil || w.Tongqian != f.QuestionPay || f.Questions[0].State != "done" || f.Note != "" {
 		t.Errorf("answered again: purse %+v %v, %+v", w, err, f)
+	}
+}
+
+// Every line of Chinese on the screen comes with its words, read by the
+// pinyin written for it rather than guessed a character at a time.
+func TestAFestivalsLinesCarryTheirPinyin(t *testing.T) {
+	c := openCore(t)
+	seen := map[string]bool{}
+	for _, o := range journey.Occasions() {
+		if seen[o.ID] {
+			continue
+		}
+		seen[o.ID] = true
+		f := festivalOn(t, c, o.Date.Format("2006-01-02"))
+		lines := append([]string{f.Name, f.Name + "快乐！"}, f.Story...)
+		for i, q := range o.Questions {
+			lines = append(lines, f.Questions[i].Text)
+			lines = append(lines, q.Choices...)
+		}
+		for _, l := range lines {
+			var text strings.Builder
+			for _, tok := range f.Gloss[l] {
+				text.WriteString(tok.Text)
+				if tok.Word && tok.Pinyin == "" {
+					t.Errorf("%s: %s in %q has no pinyin", f.Name, tok.Text, l)
+				}
+			}
+			if text.String() != l {
+				t.Errorf("%s: %q is glossed as %q", f.Name, l, text.String())
+			}
+		}
+	}
+	if len(seen) == 0 {
+		t.Fatal("no festivals")
+	}
+	for day, want := range map[string][3]string{
+		"2027-02-06": {"门上贴着红红的春联，孩子们最喜欢收红包。", "着", "zhe"},
+		"2026-12-22": {"南方人常常吃汤圆，一家人团团圆圆，屋子里很暖和。", "暖和", "nuǎnhuo"},
+		"2027-09-15": {"一家人坐在一起赏月、吃月饼，聊嫦娥和玉兔的故事。", "嫦娥", "Cháng'é"},
+	} {
+		got := ""
+		for _, tok := range festivalOn(t, c, day).Gloss[want[0]] {
+			if tok.Text == want[1] {
+				got = tok.Pinyin
+			}
+		}
+		if got != want[2] {
+			t.Errorf("%s in %q reads %q, want %q", want[1], want[0], got, want[2])
+		}
 	}
 }

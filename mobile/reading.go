@@ -253,8 +253,9 @@ func glossLine(text, linePinyin string, known map[string]bool, glossary map[stri
 		if t.Word && n > 0 {
 			switch {
 			case syl != nil && han+n <= len(syl):
-				// The gloss keeps its spaces (Huāguǒ Shān) where both spell the same.
-				if as := strings.Join(syl[han:han+n], ""); !strings.EqualFold(as, strings.ReplaceAll(tok.Pinyin, " ", "")) {
+				// The gloss keeps its spaces and apostrophes (Huāguǒ Shān,
+				// Cháng'é) where both spell the same.
+				if as := strings.Join(syl[han:han+n], ""); !strings.EqualFold(as, strings.NewReplacer(" ", "", "'", "").Replace(tok.Pinyin)) {
 					tok.Pinyin = as
 				}
 			case tok.Pinyin == "":
