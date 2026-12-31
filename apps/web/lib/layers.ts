@@ -39,7 +39,7 @@ export const chapterLayers: Cut[] = [
   { back: back3, front: front3, depth: depth3, focus: [0.48, 0.45], shimmer: 0, air: "rain", tint: [0.75, 0.82, 1] },
   { back: back4, front: front4, depth: depth4, focus: [0.5, 0.45], shimmer: 1, air: "embers", tint: [1, 0.45, 0.12] },
   { back: back5, front: front5, depth: depth5, focus: [0.45, 0.45], shimmer: 0.9, air: "motes", tint: [1, 1, 0.85] },
-  { back: back6, front: front6, depth: depth6, focus: [0.48, 0.5], shimmer: 0, air: "petals", tint: [0.62, 0.72, 0.3] },
+  { back: back6, front: front6, depth: depth6, focus: [0.48, 0.75], shimmer: 0, air: "petals", tint: [0.62, 0.72, 0.3] },
   { back: back7, front: front7, depth: depth7, focus: [0.4, 0.5], shimmer: 0, air: "petals", tint: [1, 0.72, 0.78] },
   { back: back8, front: front8, depth: depth8, focus: [0.53, 0.45], shimmer: 1.1, air: "sand", tint: [1, 0.9, 0.66] },
 ];
