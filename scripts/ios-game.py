@@ -117,6 +117,9 @@ def main():
         t = swap(f.read_text(encoding='utf8'), 'top:max(8px,env(safe-area-inset-top))', 'top:8px', f.name)
         f.write_text(t, encoding='utf8')
 
+    # The clean look goes in here, since the game's source isn't in this repo.
+    subprocess.run([sys.executable, Path(__file__).with_name('ios-game-look.py'), out], check=True)
+
     addons = three(out)
     (out / MARK).write_text(json.dumps({'chapters': len(pages), 'three': THREE}) + '\n')
 
