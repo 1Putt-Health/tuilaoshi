@@ -2,7 +2,7 @@ import { PerspectiveCamera, Scene, Vector2, WebGLRenderer } from "three";
 import { words } from "@/lib/words";
 import { Hero } from "./hero";
 import { Painting } from "./painting";
-import { chapter, forget } from "./textures";
+import { chapter, forget, preferLarge } from "./textures";
 import { Weather } from "./weather";
 import { world } from "./world";
 
@@ -35,8 +35,9 @@ class Place {
 }
 
 /** Draws the page's 3D scenes on one canvas fixed behind it. Each scene shows
-    only where its section is, so the sections in between slide over it. Returns
-    what stops it. `ready` is called once there is something to see. */
+    only where its section is, so the sections in between slide over it. A section
+    has a plain cover of its own until data-lit says its scene is drawn. Returns
+    what stops it. `ready` is called once the canvas can be shown. */
 export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: () => void): Promise<() => void> {
   const find = (s: string) => document.querySelector<HTMLElement>(s);
   const sections = { hero: find("[data-scene=hero]"), word: find("[data-scene=word]"), road: find("[data-scene=road]") };
@@ -48,20 +49,34 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.autoClear = false;
   renderer.setScissorTest(true);
-  const small = matchMedia("(max-width: 760px)").matches;
+  const small = Math.min(screen.width, screen.height) <= 760; // a phone, not a narrow window
+  preferLarge(false);
   const hero = new Hero();
   const word = new Place(small ? 500 : 900);
   const road = new Place(small ? 500 : 900);
 
   let stopped = false;
+  let arrived = false;
+  const sharpen = () => void hero.sharpen().catch(() => {}); // the smaller one stays
   let frame = 0;
-  let sharp = Math.min(devicePixelRatio || 1, small ? 1.75 : 2);
-  let [w, h] = [0, 0];
+  let [w, h, ratio] = [0, 0, 0];
+  let [sharp, least, large] = [1, 1, false];
   const size = () => {
     // The canvas is as tall as the screen ever gets, so a phone's address bar can come and go.
-    const [nw, nh] = [canvas.clientWidth, canvas.clientHeight];
-    if (nw === w && nh === h) return;
-    [w, h] = [nw, nh];
+    const [nw, nh, nr] = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1];
+    if (nw === w && nh === h && nr === ratio) return;
+    [w, h, ratio] = [nw, nh, nr];
+    // As sharp as the screen, up to 9 million pixels.
+    sharp = Math.min(ratio, small ? 1.75 : 2, Math.max(1, Math.sqrt(9e6 / Math.max(1, w * h))));
+    least = small ? 0.75 : Math.min(1, sharp);
+    if (!large && !small && Math.max(w, h * 1.5) * sharp > 1700 && renderer.capabilities.maxTextureSize >= 4096) {
+      large = true;
+      preferLarge(true);
+      if (arrived) sharpen();
+    }
+    fit();
+  };
+  const fit = () => {
     renderer.setPixelRatio(sharp);
     renderer.setSize(w, h, false);
   };
@@ -87,12 +102,13 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
     before = now;
     const dt = Math.min(past / 1000, 0.05);
     clock += dt;
-    // Too slow for this device: draw fewer pixels, down to a floor.
-    if (past < 400) [slow, frames] = [slow + past, frames + 1];
-    if (frames === 45) {
-      if (slow / frames > 26 && sharp > 0.8) {
-        sharp = Math.max(0.75, sharp * 0.8);
-        w = 0;
+    // Too slow for this device: draw fewer pixels, down to a floor. Most frames must be
+    // slow, not one long one, and the first two seconds, while things arrive, don't count.
+    if (clock > 2) [slow, frames] = [slow + (past > 26 ? 1 : 0), frames + 1];
+    if (frames === 60) {
+      if (slow > 36 && sharp > least) {
+        sharp = Math.max(least, sharp * 0.8);
+        fit();
       }
       [slow, frames] = [0, 0];
     }
@@ -111,6 +127,9 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
       renderer.setScissor(0, h - bottom, w, bottom - top);
       return r;
     };
+    const lit = (el: HTMLElement, on = true) => {
+      if (el.hasAttribute("data-lit") !== on) el.toggleAttribute("data-lit", on);
+    };
 
     let r = open(sections.hero!);
     if (r) {
@@ -119,6 +138,7 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
       hero.update(clock, w, h, at, clamp(-r.top / r.height), look);
       renderer.clear();
       renderer.render(hero.scene, hero.camera);
+      lit(sections.hero!);
     }
 
     r = open(sections.word!);
@@ -143,7 +163,8 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
         word.view(clock, w, h, h * sharp, clock * 0.02 + ease(wake) * 0.35, look);
         renderer.clear();
         renderer.render(word.scene, word.camera);
-      }
+        lit(sections.word!);
+      } else if (r) lit(sections.word!, false);
     }
 
     const box = sections.road!.getBoundingClientRect();
@@ -155,14 +176,15 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
       const t = i === last ? 0 : ease(clamp((at - i - 0.62) / 0.38));
       const a = chapter(i + 1);
       const b = chapter(Math.min(last, i + 1) + 1);
-      if (i > 0) chapter(i);
+      if (r && at - i > 0.25) chapter(Math.min(last, i + 2) + 1);
+      const up = t > 0.5 && b ? i + 1 : i;
+      if (up !== shown) {
+        shown = up;
+        captions.forEach((c, k) => c.toggleAttribute("data-up", k === up));
+        document.querySelectorAll(".way a").forEach((c, k) => c.toggleAttribute("data-up", k === up));
+      }
+      if (r && !a) lit(sections.road!, false);
       if (r && a) {
-        const up = t > 0.5 && b ? i + 1 : i;
-        if (up !== shown) {
-          shown = up;
-          captions.forEach((c, k) => c.toggleAttribute("data-up", k === up));
-          document.querySelectorAll(".way a").forEach((c, k) => c.toggleAttribute("data-up", k === up));
-        }
         // The road goes in: each painting is walked into, then the next one opens.
         road.painting.show(a, 0.02 + (at - i) * 0.34, b ?? a, Math.max(0, at - i - 1) * 0.34 + 0.02, b ? t : 0);
         const air = up === i ? a : b!;
@@ -170,6 +192,7 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
         road.view(clock, w, h, h * sharp, at * 0.55, look);
         renderer.clear();
         renderer.render(road.scene, road.camera);
+        lit(sections.road!);
       }
     }
   };
@@ -191,6 +214,7 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
     removeEventListener("pointermove", point);
     document.removeEventListener("visibilitychange", hide);
     canvas.removeEventListener("webglcontextlost", away);
+    for (const el of Object.values(sections)) el?.removeAttribute("data-lit");
     hero.dispose();
     word.dispose();
     road.dispose();
@@ -198,16 +222,21 @@ export async function start(canvas: HTMLCanvasElement, ready: () => void, lost: 
     renderer.dispose();
   };
 
+  addEventListener("pointermove", point, { passive: true });
+  document.addEventListener("visibilitychange", hide);
+  canvas.addEventListener("webglcontextlost", away);
+  draw(performance.now());
+  ready();
   try {
     await hero.load();
   } catch (e) {
     stop();
     throw e;
   }
-  addEventListener("pointermove", point, { passive: true });
-  document.addEventListener("visibilitychange", hide);
-  canvas.addEventListener("webglcontextlost", away);
-  draw(performance.now());
-  ready();
+  arrived = true;
+  if (large) sharpen();
+  // The next two scenes, so they are there before the page is scrolled to them.
+  chapter(words[0].chapter);
+  chapter(1);
   return stop;
 }
