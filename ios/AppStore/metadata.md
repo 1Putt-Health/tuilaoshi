@@ -47,11 +47,11 @@ Tone colours, voices and sound cues can each be turned off in Settings.
 
 Your progress stays on your iPhone or iPad. If you also play TuiLaoShi on a Mac, sign in with Apple to sync your study between the two. There are no ads, no tracking and no purchases.
 
-## Keywords (100 at most, comma-separated, no spaces after commas)
+## Keywords (100 bytes at most, comma-separated, each longer than two characters)
 
-Chinese,Mandarin,HSK,hanzi,pinyin,flashcards,spaced repetition,Monkey King,Xiyouji,reading,汉字,中文
+Chinese,Mandarin,HSK,hanzi,pinyin,flashcards,spaced repetition,Monkey King,Xiyouji,reading,学中文
 
-(96 characters.)
+(100 bytes: a Chinese character counts as three.)
 
 ## URLs
 
@@ -59,7 +59,7 @@ Chinese,Mandarin,HSK,hanzi,pinyin,flashcards,spaced repetition,Monkey King,Xiyou
 - Marketing URL (optional): https://tuilaoshi.app
 - Privacy policy URL: https://tuilaoshi.app/privacy
 
-All three have to answer before submitting (apps/site/README.md, "Going live").
+All three have to answer before submitting (`scripts/check-live.sh`).
 
 ## Categories
 

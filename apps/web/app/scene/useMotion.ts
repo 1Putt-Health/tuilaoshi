@@ -3,15 +3,9 @@ import { useSyncExternalStore } from "react";
 const listeners = new Set<() => void>();
 const root = () => document.documentElement;
 
-export function setMotion(on: boolean, remember = true) {
-  if (on) root().dataset.motion = "on";
-  else delete root().dataset.motion;
-  if (remember)
-    try {
-      localStorage.setItem("motion", on ? "on" : "off");
-    } catch {
-      // Private browsing: it holds until the page is left.
-    }
+/** Falls back to the plain page, for when the scenes can't be drawn. */
+export function stopMotion() {
+  delete root().dataset.motion;
   listeners.forEach((l) => l());
 }
 

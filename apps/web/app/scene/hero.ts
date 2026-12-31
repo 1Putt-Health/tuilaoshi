@@ -3,12 +3,14 @@ import {
   PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, Vector2, Vector3,
 } from "three";
 import depthPicture from "@/images/scene/monkey-depth.webp";
+import monkeyLarge from "@/images/scene/monkey-large.webp";
 import monkeyPicture from "@/images/scene/monkey.webp";
 import sunPicture from "@/images/scene/sun.webp";
 import { noise } from "./glsl";
 import { texture } from "./textures";
 
 const FOV = 32;
+const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 const flat = "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 
 const sky = /* glsl */ `
@@ -166,6 +168,8 @@ export class Hero {
   private readonly leafU = { time: this.time, drop: { value: 0 }, area: { value: new Vector2(1, 1) } };
   private readonly sun: Mesh;
   private readonly monkey: Mesh;
+  private since = -1;
+  private gone = false;
   private readonly banks: { mesh: Mesh; z: number; drift: number; low: number; tall: number }[] = [];
 
   constructor() {
@@ -205,6 +209,14 @@ export class Hero {
     this.sunU.map.value = sun;
   }
 
+  /** The same picture at twice the size, once it has come. */
+  async sharpen() {
+    const map = await texture(monkeyLarge.src);
+    if (this.gone) return map.dispose();
+    this.monkeyU.map.value?.dispose();
+    this.monkeyU.map.value = map;
+  }
+
   /** `art` is where the page has the picture, from the middle of the screen;
       `gone` is how far the section has scrolled away, 0 to 1. */
   update(time: number, w: number, h: number, art: { x: number; y: number; size: number }, gone: number, look: Vector2) {
@@ -215,6 +227,13 @@ export class Hero {
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
 
+    // Until his picture has come there is only sky and cloud. Then the sun comes up, and he comes up out of the clouds.
+    this.sun.visible = this.monkey.visible = !!this.monkeyU.map.value;
+    if (this.sun.visible && this.since < 0) this.since = time;
+    const up = this.sun.visible ? time - this.since : 0;
+    const dawn = (1 - ease(up / 1.5)) * (h * 0.5 + art.y + art.size * 0.5);
+    const below = (1 - ease((up - 0.15) / 1.4)) * (h * 0.5 + art.y + art.size * 0.5);
+
     const lag = gone * h;
     const put = (m: Mesh, x: number, y: number, sx: number, sy: number, z: number) => {
       const k = (d - z) / d;
@@ -222,15 +241,15 @@ export class Hero {
       m.scale.set(sx * k, sy * k, 1);
     };
     const disc = art.size * 0.909 * 2.7;
-    put(this.sun, art.x, art.y - lag * 0.42, disc * (1 + gone * 0.35), disc * (1 + gone * 0.35), -700);
-    const [cx, cy] = [(art.x + look.x * w * 0.01) / w + 0.5, (art.y - lag * 0.42) / h + 0.5];
+    put(this.sun, art.x, art.y - lag * 0.42 - dawn, disc * (1 + gone * 0.35), disc * (1 + gone * 0.35), -700);
+    const [cx, cy] = [(art.x + look.x * w * 0.01) / w + 0.5, (art.y - lag * 0.42 - dawn) / h + 0.5];
     this.skyU.sun.value.set(cx, cy);
     this.skyU.view.value = w / h;
 
     // A little larger than the picture, so its cut-off edges stay off the screen as he turns.
     const size = art.size * 1.07;
     this.monkey.scale.setScalar(size); // the mesh is one unit wide; its relief and sway are shares of that
-    this.monkey.position.set(art.x + art.size * 0.012, art.y - art.size * 0.012 - gone * art.size * 0.1, 0);
+    this.monkey.position.set(art.x + art.size * 0.012, art.y - art.size * 0.012 - gone * art.size * 0.1 - below, 0);
     this.monkey.rotation.set(-look.y * 0.1, look.x * 0.2, -look.x * 0.012);
     this.monkeyU.look.value.set(look.x * 0.0105, look.y * 0.007);
 
@@ -245,6 +264,7 @@ export class Hero {
   }
 
   dispose() {
+    this.gone = true;
     this.scene.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.geometry.dispose();

@@ -18,7 +18,7 @@ final class CampScreensUITests: XCTestCase {
         let foot = app.buttons["door.road"]
         for (n, id) in ["door.forge", "door.lookup", "door.mock", "paper.web"].enumerated() {
             let row = app.buttons[id]
-            for _ in 0..<20 where !row.isHittable || row.frame.maxY > foot.frame.minY { drag(app) }
+            move(atMost: 20, until: { row.isHittable && row.frame.maxY <= foot.frame.minY }, by: { drag(app) })
             XCTAssertTrue(row.isHittable, "\(id) should scroll into reach")
             save(app, "camp-page-\(n + 1)")
         }
@@ -36,10 +36,8 @@ final class CampScreensUITests: XCTestCase {
         let app = camp("60")
         sleep(2)
         save(app, "camp-stage-60")
-        app.buttons["door.study"].tap()
-        XCTAssertTrue(app.buttons["mode.review"].waitForExistence(timeout: 10), "study should open")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["door.road"].waitForExistence(timeout: 10), "back at camp")
+        XCTAssertTrue(tap(app.buttons["door.study"], opens: app.buttons["mode.review"]), "study should open")
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), opens: app.buttons["door.road"]), "back at camp")
     }
 
     func testTheLargestText() throws {
@@ -48,7 +46,7 @@ final class CampScreensUITests: XCTestCase {
         save(app, "camp-largest")
         for id in ["door.road", "door.talk", "door.party"] {
             let door = app.buttons[id]
-            for _ in 0..<15 where !door.isHittable { app.swipeUp(velocity: .slow) }
+            move(atMost: 15, until: { door.isHittable }, by: { app.swipeUp(velocity: .slow) })
             XCTAssertTrue(door.isHittable, "\(id) should be in reach")
             save(app, "camp-largest-\(id.dropFirst(5))")
         }

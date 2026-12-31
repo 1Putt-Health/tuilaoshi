@@ -30,6 +30,8 @@ limit, baseline in scripts/file-length-baseline.txt), `make contentcheck`,
   silences a linter, raises a file's length allowance or edits the checks. Put
   it back. If the change is right, ask Clint to add the label
   `weaker-checks-ok`; never add it yourself.
+- The iPhone screen tests CI runs are listed in ios/ui-tests-in-ci.txt. Add a
+  screen's tests there with the screen; only taking one out needs the label.
 - After the merge, `Live` waits for Vercel and asks the server and the website
   what a phone would (`scripts/check-live.sh`).
 

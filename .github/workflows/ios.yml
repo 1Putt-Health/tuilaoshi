@@ -56,20 +56,30 @@ jobs:
             -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 
-      # The first screens a new player meets, camp and chapter 1, on the
-      # smallest and a usual iPhone. An empty page stands in for the 3D game,
-      # so that camp shows its door as in a release. The other UI tests stay local (scripts/sim-test.sh).
-      - name: Camp and chapter 1 on screen (Debug only)
+      # The screen tests that ios/ui-tests-in-ci.txt names, on the smallest and
+      # a usual iPhone. An empty page stands in for the 3D game, so that camp
+      # shows its door as in a release. The other UI tests stay local (scripts/sim-test.sh).
+      - name: The screens (Debug only)
         if: matrix.configuration == 'Debug'
         run: |
           cd ios
           rc=0
+          only=()
+          # A line must be a plain Class or Class/testName: Xcode runs nothing, and says nothing, for a name it
+          # does not know (a stray CR from a CRLF checkout would silently drop that screen from CI).
+          while read -r t; do
+            [[ "$t" =~ ^[A-Za-z_][A-Za-z0-9_]*(/test[A-Za-z0-9_]*)?$ ]] || { echo "::error::ios/ui-tests-in-ci.txt: $(printf '%q' "$t") is not Class or Class/testName"; exit 1; }
+            only+=("-only-testing:TuiLaoShiUITests/$t")
+          done < <(grep -v '^#' ui-tests-in-ci.txt | grep .)
+          [ "${#only[@]}" -gt 0 ] || { echo "::error::ios/ui-tests-in-ci.txt names no tests"; exit 1; }
+          printf '%s\n' "${only[@]}"
           mkdir -p chapter && echo "<html></html>" > chapter/index.html
           for device in "iPhone SE (3rd generation)" "iPhone 17 Pro"; do
             type=$(xcrun simctl list devicetypes -j | jq -r --arg n "$device" '.devicetypes[] | select(.name == $n) | .identifier')
             udid=$(xcrun simctl create chapter "$type")
+            ../scripts/quiet-simulator.sh "$udid"
             xcodebuild test -project TuiLaoShi.xcodeproj -scheme TuiLaoShi \
-              -destination "id=$udid" -only-testing:TuiLaoShiUITests/CampScreensUITests -only-testing:TuiLaoShiUITests/ChapterUITests \
+              -destination "id=$udid" "${only[@]}" \
               -derivedDataPath DerivedData -resultBundlePath "build/$device.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= || rc=1
             xcrun xcresulttool export attachments --path "build/$device.xcresult" --output-path "build/screens/$device" || true
@@ -81,7 +91,7 @@ jobs:
         if: matrix.configuration == 'Debug' && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: chapter-1-screens
+          name: screens
           path: ios/build/screens
           if-no-files-found: ignore
           retention-days: 14

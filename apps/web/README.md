@@ -11,7 +11,7 @@ One Next.js app with two parts, deployed as one Vercel project at www.tuilaoshi.
 - **Support address.** `lib/support.ts`. Cloudflare's Email Routing forwards it.
 - **Chinese text.** The brush-style font holds only the characters in use. After adding Chinese, run `scripts/font.py` (its first lines say how); a test fails until you do.
 - **Pictures.** `images/` are the game's own: the app icon's painting, the chapter map's pictures and screens from the chapters.
-- **3D scenes.** `app/scene/`. One canvas is fixed behind the home page and `engine.ts` draws each `data-scene` section's scene where that section is: the Monkey King (`hero.ts`), the word you write (`Pad.tsx`) and the walk through the chapters. The paintings are cut into a place, its figures and a small map of how near each part is (`images/scene/`, listed in `lib/layers.ts`); a new chapter needs all three. With less motion asked for, no WebGL, no scripts, or 3D turned off by the button, the page is the plain one, and nothing in `images/scene/` is downloaded.
+- **3D scenes.** `app/scene/`. One canvas is fixed behind the home page and `engine.ts` draws each `data-scene` section's scene where that section is: the Monkey King (`hero.ts`), the word you write (`Pad.tsx`) and the walk through the chapters. The paintings are cut into a place, its figures and a small map of how near each part is (`images/scene/`, listed in `lib/layers.ts`); a new chapter needs all three. The place and the figures also have a `-large` copy at twice the size for large screens; those were enlarged from the 1500-pixel paintings with Real-ESRGAN (`realesr-general-x4v3`), and the smaller ones made from them. With less motion asked for, no WebGL or no scripts, the page is the plain one, and nothing in `images/scene/` is downloaded.
 - **Stroke order.** `lib/strokes.ts` comes from hanzi-writer-data, under the Arphic Public License in `fonts/`.
 - **Fonts.** Alegreya and LXGW WenKai Screen, both SIL Open Font License; the licences are in `fonts/`.
 
@@ -48,7 +48,7 @@ Errors are `{error}` with the status code. Tokens last a year.
 
 ## Workspace
 
-This folder is an npm workspace run by Turborepo from the repo root; `npm ci` there installs it. `apps/site` is the website's old home, and goes away next. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
+This folder is an npm workspace run by Turborepo from the repo root; `npm ci` there installs it. To add or change a package, use npm 11 (`npx npm@11 install ... -w tuilaoshi-web`): npm 10 installs from the lockfile but crashes when it has to work one out for vitest 5.
 
 ## Run
 
