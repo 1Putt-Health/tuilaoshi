@@ -10,7 +10,7 @@ One Next.js app with two parts, deployed as one Vercel project at www.tuilaoshi.
 - **Privacy policy.** `content/privacy-policy.md` is a copy of `ios/AppStore/privacy-policy.md`; a test keeps the two the same.
 - **Support address.** `lib/support.ts`. Cloudflare's Email Routing forwards it.
 - **Chinese text.** The brush-style font holds only the characters in use. After adding Chinese, run `scripts/font.py` (its first lines say how); a test fails until you do.
-- **Pictures.** `images/` are the game's own: the app icon's painting, the chapter map's pictures and screens from the chapters.
+- **Pictures.** `images/` are the game's own: the app icon's painting, the chapter map's pictures and screens from the chapters, plus three screens of the iPhone camp.
 - **Fonts.** Alegreya and LXGW WenKai Screen, both SIL Open Font License; the licences are in `fonts/`.
 
 ## Routes

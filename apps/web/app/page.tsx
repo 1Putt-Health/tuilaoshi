@@ -1,4 +1,7 @@
 import Image, { type StaticImageData } from "next/image";
+import bestiary from "@/images/bestiary.jpg";
+import demon from "@/images/demon.jpg";
+import festival from "@/images/festival.jpg";
 import fight from "@/images/fight.jpg";
 import hear from "@/images/hear.jpg";
 import monkey from "@/images/monkey-sun.jpg";
@@ -24,6 +27,27 @@ const steps: { title: string; text: string; picture: StaticImageData; alt: strin
     text: "Now the words matter. Find the wind, 风 (fēng), and stand where the fire can’t reach.",
     picture: use,
     alt: "The Monkey King in a ring of clear floor, with the task 风在哪儿？ (fēng zài nǎr?), Stand where the wind blows!",
+  },
+];
+
+const screens: { title: string; text: string; picture: StaticImageData; alt: string }[] = [
+  {
+    title: "Festivals",
+    text: "Camp counts down to the next Chinese festival. On the day there is a short story to read, with two questions about it.",
+    picture: festival,
+    alt: "The festivals screen on an iPhone: Winter Solstice (dōngzhì), with a countdown and its words, such as dumplings and sweet rice balls",
+  },
+  {
+    title: "Bestiary",
+    text: "The demons on the road west, each with its name in Chinese and pinyin. Beat one and it is marked.",
+    picture: bestiary,
+    alt: "The bestiary on an iPhone: a list of demons with their portraits and names, the Striped Tiger marked as beaten",
+  },
+  {
+    title: "A page for each demon",
+    text: "Open a demon to see its painting and read where it comes from.",
+    picture: demon,
+    alt: "The Havoc Monster’s page on an iPhone: he laughs in black armour in front of a waterfall, a great sword on his shoulder",
   },
 ];
 
@@ -74,6 +98,19 @@ export default function Home() {
                 <span className="py" lang="zh-Latn">{c.py}</span>
               </h3>
               <p>{c.en}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="between" aria-labelledby="between">
+        <h2 id="between">Between chapters, look around camp</h2>
+        <ol className="screens">
+          {screens.map((s) => (
+            <li key={s.title}>
+              <Image src={s.picture} alt={s.alt} sizes="(max-width: 760px) 300px, 27vw" />
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
             </li>
           ))}
         </ol>
