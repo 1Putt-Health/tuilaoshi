@@ -1,6 +1,7 @@
 package wiki
 
 import (
+	"fmt"
 	"strings"
 	"time"
 )
@@ -53,8 +54,7 @@ func (s *Store) FinishRiddle(town string, now time.Time, pay Wallet) error {
 			rec.RiddleMisses = nil
 		}
 	}
-	rec.Coins.Tongqian += pay.Tongqian
-	rec.Coins.Yuanbao += pay.Yuanbao
+	rec.payOnce(now.Format(dateFmt), fmt.Sprintf("riddle/%s/%d", town, rec.Riddles[town+today]), pay)
 	return s.writeJourney(rec)
 }
 
