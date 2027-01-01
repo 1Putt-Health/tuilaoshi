@@ -114,6 +114,10 @@ put([5], 'guanyin-old.jpg', 'guanyin-old.jpg')  # Guanyin dressed as the old lad
 body([6], 'abbot.js', 'abbot.jpg', 'abbot')
 put([6], 'faces-abbot.jpg', 'abbot-faces.jpg')
 put([6], 'faces-abbot-a.jpg', 'abbot-faces-a.jpg')
+body([6], 'monk.js', 'monk.jpg', 'monk')
+put([6], 'faces-monk.jpg', 'monk-faces.jpg')
+put([6], 'faces-monk-a.jpg', 'monk-faces-a.jpg')
+body([6], 'fisher.js', 'fisher.jpg', 'fisher')
 # the old man's body was the teacher's; now it is his own
 body([4, 5, 8], 'teacher.js', 'laoren.jpg', 'old-man')
 put([4, 5, 8], 'faces-lr.jpg', 'old-man-faces.jpg')
