@@ -126,6 +126,7 @@ def main():
     else:
         print('ios-game: no ART folder named, so the old people and houses stay')
     subprocess.run([sys.executable, Path(__file__).with_name('ios-game-scenery.py'), out], check=True)
+    subprocess.run([sys.executable, Path(__file__).with_name('ios-game-sound.py'), out], check=True)
 
     addons = three(out)
     (out / MARK).write_text(json.dumps({'chapters': len(pages), 'three': THREE}) + '\n')
