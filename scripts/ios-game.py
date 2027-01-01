@@ -7,6 +7,8 @@ the app to carry. The files stay out of git; the app plays them with no network.
 PATH_TO_WHOLE_GAME holds game/ (the built pages), sites/N/ (the chapters'
 films) and films.json (which film each /_blob/ address is). OUT is ios/chapter
 unless you name another folder. Needs npm, for three.js.
+ART=FOLDER in the environment names the new people, houses and props; see
+ios-game-art.py.
 """
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -119,6 +121,10 @@ def main():
 
     # The clean look goes in here, since the game's source isn't in this repo.
     subprocess.run([sys.executable, Path(__file__).with_name('ios-game-look.py'), out], check=True)
+    if os.environ.get('ART'):
+        subprocess.run([sys.executable, Path(__file__).with_name('ios-game-art.py'), os.environ['ART'], out], check=True)
+    else:
+        print('ios-game: no ART folder named, so the old people and houses stay')
 
     addons = three(out)
     (out / MARK).write_text(json.dumps({'chapters': len(pages), 'three': THREE}) + '\n')
