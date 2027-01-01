@@ -45,6 +45,15 @@ def change(f, old, new):
     ready[f] = t.replace(old, new)
 
 
+def between(f, start, end, new):
+    """new takes the place of what stands between start and the next end."""
+    t = text(f)
+    if t.count(start) != 1 or end not in t[t.index(start):]:
+        fail(f'{f.name}: no "{start}"; update this script')
+    a = t.index(start) + len(start)
+    ready[f] = t[:a] + new + t[t.index(end, a):]
+
+
 def page(n):
     return folder / f'c{n}.html'
 
@@ -131,6 +140,58 @@ for old, new in [('guan', 'official'), ('guan-red', 'official-red'), ('guan-gree
     put([3], f'{old}.jpg', f'{new}.jpg')
 put([3], 'faces-g-a.jpg', 'official-faces-a.jpg')
 put([3], 'faces-e-a.jpg', 'emperor-faces-a.jpg')
+
+# The family in chapter 7, each with nine painted faces. Everybody with a new
+# sheet talks with the open mouth of cell 6, not the worried one of cell 2.
+for name in ('farmer', 'seller', 'lady'):
+    body([7], f'{name}.js', f'{name}.jpg', name)
+    put([7], f'faces-{name}.jpg', f'{name}-faces.jpg')
+    put([7], f'faces-{name}-a.jpg', f'{name}-faces-a.jpg')
+g = folder / named(7, 'game.js')
+between(g, 'const FACE7={', '"monk":{', (
+    '"farmer":{"c":[1.105,.18,.03],"ms":[.5,.715,1,.21],"mo":[.5,.705,.115,.95],"mz":[.5,.755,.29,.105]},'
+    '"seller":{"c":[1.087,.20,.03],"ms":[.46,.675,1,.19],"mo":[.46,.66,.105,.95],"mz":[.46,.70,.27,.10]},'
+    '"lady":{"c":[1.10,.17,.03],"ms":[.507,.685,1,.115],"mo":[.507,.675,.10,.95],"mz":[.507,.715,.17,.085]},'))
+change(g, '...people.mouthAt({ms:q.ms,mo:q.mo,mz:q.mz})};const a=new Actor(K,{size})', '...people.mouthAt({ms:q.ms,mo:q.mo,mz:q.mz}),open:{value:6}};const a=new Actor(K,{size})')
+for f in {folder / named(n, 'people.js') for n in (7, 8)}:
+    change(f, 'export function say(a,f,at,open=2){', 'export function say(a,f,at,open=a.k.face?.open?.value??2){')
+
+# The warriors: the demon king, the giant, the bear, the king of the wind with
+# his rats, Sandy, the thief and the soldiers. WARRIOR is where the painted
+# face sits on the head and where its mouth is.
+WARRIOR = {
+    'demon-king': ([2], '1.082,.27,.02', '1.087,.163,.02',
+                   '{ms:[.505,.68,1,.20],mo:[.505,.625,.125,.95],mz:[.5,.69,.25,.13],alt:{4:[.5,.60,.20,.70],5:[.5,.62,.155,.85],8:[.5,.645,.12,.95]}}'),
+    'giant': ([4, 5], '1.082,.27,.02', '1.1061,.164,.02',
+              '{ms:[.51,.645,1,.27],mo:[.51,.615,.175,.95],mz:[.51,.69,.32,.15],alt:{4:[.51,.60,.255,.70],5:[.5,.59,.25,.70],8:[.505,.64,.11,.95]}}'),
+    'bear': ([6], '1.095,.34,.03', '1.1044,.283,.03',
+             '{ms:[.505,.622,1,.18],mo:[.505,.60,.11,.95],mz:[.505,.70,.22,.17],alt:{4:[.505,.565,.31,.60],5:[.505,.575,.19,.90],8:[.505,.60,.10,.95]}}'),
+}
+for name, (chapters, was, sits, mouth) in WARRIOR.items():
+    body(chapters, 'demon.js', 'demon.jpg', name)
+    put(chapters, 'faces4.jpg', f'{name}-faces.jpg')
+    put(chapters, 'faces4-a.jpg', f'{name}-faces-a.jpg')
+    for f in {folder / named(n, 'people.js') for n in chapters}:
+        change(f, f'[{was}]', f'[{sits}]')
+        t = text(f)
+        end = t.index('];\n// another open mouth')
+        ready[f] = t[:t.rindex('\n', 0, end) + 1] + '  ' + mouth + t[end:]
+for old, name in (('wind', 'wind-demon'), ('sandy', 'sandy')):
+    body([8], f'{old}.js', f'{old}.jpg', name)
+    put([8], f'faces-{old}.jpg', f'{name}-faces.jpg')
+    put([8], f'faces-{old}-a.jpg', f'{name}-faces-a.jpg')
+g = folder / named(8, 'game.js')
+between(g, 'KIN8={', '};\n', (
+    '"wind":{"c":[1.0518,.294,.03],"ms":[.5,.765,1,.22],"mo":[.5,.745,.125,.95],"mz":[.5,.78,.30,.13],"alt":{"4":[.5,.68,.22,.75],"5":[.5,.72,.17,.90],"8":[.51,.745,.12,.95]}},'
+    '"sandy":{"c":[1.1028,.206,.03],"ms":[.5,.67,1,.22],"mo":[.5,.645,.11,.95],"mz":[.5,.71,.28,.14],"alt":{"4":[.5,.63,.20,.75],"5":[.5,.62,.18,.80],"8":[.5,.66,.09,.95]}}'))
+change(g, 'lips:q,...people.mouthAt(q)}', 'lips:q,...people.mouthAt(q),open:{value:6}}')
+body([5], 'thief.js', 'thief.jpg', 'thief')
+put([5], 'thief-faces.jpg', 'thief-faces.jpg')
+put([5], 'thief-faces-a.jpg', 'thief-faces-a.jpg')
+between(folder / named(5, 'game.js'), 'thief:{c:', '};', '[1.0611,.253,.03],l:{ms:[.5,.69,1,.27],mo:[.5,.645,.165,.90],mz:[.5,.715,.31,.14]}}')
+put([3, 4, 6], 'soldier.js', 'soldier.js')
+put([3, 4, 6], 'soldier.jpg', 'soldier.jpg')
+put([3], 'soldier.ktx2', 'soldier.ktx2')
 
 # Pigsy the warrior. His painted cells are larger, and reach from brow to beard.
 body([7, 8], 'demon.js', 'demon.jpg', 'pigsy')
