@@ -56,6 +56,9 @@ func TestTheBundleCarriesNothingPrivate(t *testing.T) {
 		"wiki/private/courses/a-course/episodes/e01/zh.srt": "1\n",
 		"wiki/private/episodes/a-show.srt":                  "1\n",
 		"wiki/private/frequency.md":                         "# Mine\n",
+		"wiki/log.md":                                       "# Log\n\n- Learner profile: rusty\n",
+		"wiki/index.md":                                     "# Index\n",
+		"wiki/overview.md":                                  "# Overview\n\n## Learner Profile\n- Four years, rusty\n\n## Current Level Assessment\n_Pending_\n",
 	}
 	for name, text := range files {
 		p := filepath.Join(root, name)
@@ -81,5 +84,16 @@ func TestTheBundleCarriesNothingPrivate(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(bundle, "private")); !os.IsNotExist(err) {
 		t.Errorf("wiki/private is in the bundle (err %v)", err)
+	}
+	for _, page := range []string{"log.md", "index.md"} {
+		if _, err := os.Stat(filepath.Join(bundle, page)); !os.IsNotExist(err) {
+			t.Errorf("%s, the wiki's own bookkeeping, is in the bundle (err %v)", page, err)
+		}
+	}
+	// The level check writes its results into the overview, so the page stays,
+	// without what it says about the wiki's first learner.
+	overview, err := os.ReadFile(filepath.Join(bundle, "overview.md"))
+	if want := "# Overview\n\n## Current Level Assessment\n_Pending_\n"; err != nil || string(overview) != want {
+		t.Errorf("overview.md in the bundle is %q (err %v), want %q", overview, err, want)
 	}
 }
