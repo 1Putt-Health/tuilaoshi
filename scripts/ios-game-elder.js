@@ -1,6 +1,6 @@
 // The older Monkey King: one painted body, a tail, hair that swings, eyes that look about. He takes the place of the
 // close-up young Monkey (monkey.js) and answers to the same calls: kit, dress, finish, wrap.
-import*as T from'three';import*as P from'./paint.js';import{casters}from'./world.js';import{clamp}from'./land.js';import{hand}from'./moves.js';import*as RM from'./monkey.js';import{VRMSpringBoneManager as Springs,VRMSpringBoneJoint as Joint}from'./springbone.js';
+import*as T from'three';import*as P from'./paint.js';import{casters,B,mesh}from'./world.js';import{clamp}from'./land.js';import{hand}from'./moves.js';import*as RM from'./monkey.js';import{VRMSpringBoneManager as Springs,VRMSpringBoneJoint as Joint}from'./springbone.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),{exp,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),rnd=Math.random;
 // where things are on each body, in metres: face = height of the painted square, its side, how far forward it starts, its middle;
 // hole = where a staff runs through each closed hand (right, left), from the hand's own joint; eyes = the two irises in the
@@ -67,3 +67,36 @@ const REACH=.30,x_=V(),f_=V(),n_=V(),p_=V(),M4=new T.Matrix4(),Z=V(0,0,1),Y=V(0,
 export function wrap(a,c,d,r){a.g.updateMatrixWorld(true);for(let s=0;s<2;s++){const n=s?'LeftHand':'RightHand',b=a.b[n],h=a.at(n),on=c.clone().addScaledVector(d,h.clone().sub(c).dot(d)),w=ease(clamp((REACH-on.distanceTo(h)/a.g.scale.y)/.06,0,1));if(w<=0)continue;const sc=b.getWorldScale(v0).x*100,hole=V(...a.k.W.hole[s]);
     for(let i=0;i<2;i++){b.getWorldQuaternion(q0);x_.copy(Z).applyQuaternion(q0);const sg=x_.dot(d)<0?-1:1;x_.copy(d).multiplyScalar(sg);f_.copy(a.at(n)).sub(a.at(s?'LeftForeArm':'RightForeArm'));f_.addScaledVector(d,-f_.dot(d));if(f_.lengthSq()<1e-6)f_.copy(Y).applyQuaternion(q0);f_.normalize();n_.copy(f_).cross(x_);M4.makeBasis(n_,f_,x_);q1.setFromRotationMatrix(M4);
       p_.copy(hole).multiplyScalar(sc).applyQuaternion(q1);v1.copy(on).sub(p_);hand(a,s?1:-1,v1,i?1:w);b.parent.getWorldQuaternion(q2);b.quaternion.slerp(q2.invert().multiply(q1),w);b.updateMatrixWorld(true)}}}
+// the phoenix-winged crown of the old story: a small gold crown that sits on top of his hair, a red stone in front, a wing at
+// each side and two long pheasant feathers that lag behind when he moves. Its foot is at 0
+const gold_=()=>P.mat(`vec3 e=normalize(uEye-vW);float k=.5+.5*dot(n,uSun),m=max(vC.r-vC.b,0.)*step(.3,vC.g),s=pow(max(dot(n,normalize(e+uSun)),0.),26.),t=pow(max(dot(n,normalize(e+vec3(.3,1.,.1))),0.),9.),w=.5+.5*reflect(-e,n).y;
+vec3 c=vC.rgb*mix(mix(uShade*1.35+.05,uLit,k),vec3(1.)*mix(.42,1.25,smoothstep(.25,.85,w)),m*.55);c+=vec3(1.,.88,.55)*(s*.75+t*.28)*(m+.12);o=vec4(c,1.);`,{side:T.DoubleSide});
+const at=(x=0,y=0,z=0,ry=0,sx=1,sy=sx,sz=sx,rx=0,rz=0)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),V(sx,sy,sz));
+// a leaf of metal (or a feather): a strip along a curve, w wide at each point, bowed by b
+const strip=(pts,w,b=0,n=14,m=4)=>{const c=new T.CatmullRomCurve3(pts),g=new T.PlaneGeometry(1,1,m,n),q=g.attributes.position,side=V(),up=V(),t=V();for(let j=0;j<=n;j++){const u=j/n,o=c.getPoint(u);c.getTangent(u,t);up.set(pts.nx??0,pts.ny??0,pts.nz??1);side.crossVectors(t,up).normalize();up.crossVectors(side,t).normalize();for(let i=0;i<=m;i++){const a=i/m*2-1,k=w(u)*a;q.setXYZ(j*(m+1)+i,o.x+side.x*k+up.x*b*(1-a*a),o.y+side.y*k+up.y*b*(1-a*a),o.z+side.z*k+up.z*b*(1-a*a))}}g.computeVertexNormals();return g};
+export function crown(par,plumes=1){const C=P.C,G=C('#d9982f'),H=C('#f6c763'),D=C('#8a5817'),R=C('#b3202a'),b=new B(),lathe=(a,n=40)=>new T.LatheGeometry(a.map(([x,y])=>new T.Vector2(x,y)),n),leaf=u=>Math.pow(Math.sin(PI*Math.min(1,.16+u*.84)),.8);
+  // the foot, with a beaded edge, and the cup that rises from it
+  b.add(lathe([[.030,-.004],[.0415,-.004],[.0440,-.001],[.0440,.004],[.0405,.0065],[.0385,.0085],[.0400,.0115],[.0385,.0140],[.036,.0145]]),null,G);
+  for(let i=0;i<26;i++){const a=i/26*PI*2;b.add(new T.SphereGeometry(.0027,8,6),at(Math.sin(a)*.0412,.0102,Math.cos(a)*.0412),H)}
+  b.add(lathe([[.036,.012],[.0345,.022],[.0315,.034],[.027,.046],[.0205,.057],[.012,.0645],[.004,.0675],[0,.068]]),null,D);
+  // eight leaves round the cup, the front one tall, their tips turned out
+  for(let i=0;i<8;i++){const a=i/8*PI*2,f=i==0,h=f?.074:i%2?.046:.056,p=[V(0,.010,.0375),V(0,h*.42,.0385),V(0,h*.78,f?.033:.034),V(0,h,f?.0385:.0425)];b.add(strip(p,u=>(f?.0150:.0125)*leaf(u),.0035),at(0,0,0,a),G);b.add(strip(p.map(q=>V(q.x,q.y*.94+.001,q.z+.0036)),u=>.0016*leaf(u),.001,12,2),at(0,0,0,a),H)}
+  // curls either side of the stone, the stone in its setting, the flame on top
+  for(const s of[-1,1])b.add(new T.TorusGeometry(.0062,.0021,8,20,4.9),at(s*.0135,.0205,.0405,s*.32,1,1,1,0,s>0?-.9:PI+.9-1.76),H);
+  b.add(new T.TorusGeometry(.0072,.0021,10,24),at(0,.030,.0425,0,1,1.25,1,-.02),H).add(new T.SphereGeometry(.0066,16,12),at(0,.030,.0425,0,1,1.25,.62),R);
+  b.add(lathe([[0,.064],[.0066,.066],[.0075,.070],[.0045,.0745],[.0062,.080],[.0070,.085],[.0050,.092],[.0018,.100],[0,.104]],20),null,H);
+  // wings: four feathers of gold that sweep up and back at each side
+  for(const s of[-1,1])for(let i=0;i<4;i++){const l=.030+.0095*i,p=[V(s*.034,.012+.004*i,-.004*i),V(s*(.050+.001*i),.016+.008*i,-.004-.005*i),V(s*(.0565+.0015*i),.020+l*.62,-.010-.007*i),V(s*(.0535+.004*i),.022+l,-.018-.009*i)];p.nx=s;p.nz=.15;b.add(strip(p,u=>.0070*leaf(u)*(1-.35*u),.0022),null,i%2?G:H)}
+  const o=mesh(b.geo().scale(.9,.9,.9),gold_(),par,1);o.plume=[];if(!plumes)return o;
+  // the feathers: a red silk stem, green down, then a long barred quill that arches over and back
+  const red=C('#c22a30'),deep=C('#7c1620'),green=C('#7f9a4a'),tan=C('#c99a55'),dark=C('#5a3a1e'),pale=C('#ead9a8');
+  for(const s of[-1,1]){const q=new B();for(let i=0;i<4;i++)q.add(lathe([[.0025,.0115],[.0046,.0075],[.0062,.0025],[.0066,0],[.0045,.0005]],16),at(0,.008+i*.0105,0,0,1-.07*i,1,1-.07*i),i%2?deep:red);
+    const c=[V(0,.045,0),V(s*.010,.10,-.004),V(s*.028,.20,-.018),V(s*.055,.285,-.062),V(s*.085,.305,-.130),V(s*.108,.262,-.196),V(s*.118,.185,-.232)];c.nx=s*.25;c.nz=1;c.ny=.25;
+    for(const[k,l]of[[-1,.052],[1,.052],[0,.066]]){const p=[V(0,.044,0),V(k*.006,.044+l*.4,.002),V(k*.010,.044+l*.8,.001),V(k*.015,.044+l,-.004)];q.add(strip(p,u=>.0105*leaf(u)*(1-.3*u),.002),null,k?green:C('#9db35f'))}
+    const g=strip(c,u=>(.0098-.0066*u)*(u<.04?u/.04:1)*(u>.95?Math.sqrt((1-u)/.05):1)+.0003,.0012,72,4),from=q.c.length/4;q.add(g,null,tan);for(let j=0;j<=72;j++)for(let i=0;i<5;i++){const v=(from+j*5+i)*4,e=i==2?pale:j%5==0?dark:j%5==1?C('#8a5c2c'):tan;q.c[v]=e.r;q.c[v+1]=e.g;q.c[v+2]=e.b}
+    const m=mesh(q.geo(),o.material,o,1);m.position.set(s*.027,.018,-.0125);m.base=new T.Quaternion().setFromEuler(new T.Euler(-.10,0,-s*.20));m.quaternion.copy(m.base);m.s=s;o.plume.push(m)}
+  o.sw=[0,0,0,0];return o}
+const e0=new T.Euler(),c0=V();
+// the feathers swing after the head: two springs, one to the side and one forward, driven by how fast the crown changes its way
+export function sway(o){if(!o.plume?.length)return;const t=P.U.uT.value,d=clamp(t-(o.t??t),0,.05);o.t=t;if(!d)return;c0.set(0,.25,0).applyQuaternion(o.quaternion).add(o.position);if(!o.was||o.was.distanceTo(c0)>1){o.was=c0.clone();o.sw.fill(0)}q0.copy(o.quaternion).invert();v0.copy(c0).sub(o.was).divideScalar(d).applyQuaternion(q0);o.was.copy(c0);const w=o.sw;for(let n=Math.ceil(d*120),h=d/n;n--;)for(let i=0;i<2;i++){const go=clamp((i?v0.z:v0.x)*.16,-.32,.32);w[i+2]+=((go-w[i])*70-w[i+2]*6)*h;w[i]+=w[i+2]*h}
+  for(const m of o.plume){e0.set(-w[1]+.018*Math.sin(t*1.7+m.s),0,w[0]+.022*Math.sin(t*1.3+m.s*.8));m.quaternion.setFromEuler(e0).multiply(m.base)}}
