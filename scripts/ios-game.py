@@ -8,7 +8,7 @@ PATH_TO_WHOLE_GAME holds game/ (the built pages), sites/N/ (the chapters'
 films) and films.json (which film each /_blob/ address is). OUT is ios/chapter
 unless you name another folder. Needs npm, for three.js.
 ART=FOLDER in the environment names the new people, houses and props; see
-ios-game-art.py.
+ios-game-art.py and ios-game-elder.py.
 """
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -127,6 +127,8 @@ def main():
         print('ios-game: no ART folder named, so the old people and houses stay')
     subprocess.run([sys.executable, Path(__file__).with_name('ios-game-scenery.py'), out], check=True)
     subprocess.run([sys.executable, Path(__file__).with_name('ios-game-sound.py'), out], check=True)
+    if os.environ.get('ART'):
+        subprocess.run([sys.executable, Path(__file__).with_name('ios-game-elder.py'), os.environ['ART'], out], check=True)
 
     addons = three(out)
     (out / MARK).write_text(json.dumps({'chapters': len(pages), 'three': THREE}) + '\n')
