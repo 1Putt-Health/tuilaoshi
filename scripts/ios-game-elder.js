@@ -60,7 +60,7 @@ export function finish(a,dt,cam){if(!a.g.visible)return;const d=Math.min(dt,.05)
   {const t=a.talk.value,l=a.lips.value;a.tell.value=t.x;if(t.x>.003){const T0=P.U.uT.value,y=t.y,c=y<.16?0:Math.sin(T0*9.1)*.6+Math.sin(T0*5.3+1)*.5,n=y<.16?0:c<-.45?10:c>.5?9:y>.72?6:6;if(l.y!=n&&l.z>.85){l.x=l.y;l.y=n;l.z=0}l.z=Math.min(1,l.z+d*16)}}
   // the eyes go to the place he is minding; the head follows later
   a.dart[2]-=d;if(a.dart[2]<0){a.dart[2]=.5+rnd()*1.9;a.dart[0]=(rnd()-.5)*.24;a.dart[1]=(rnd()-.5)*.14}let gx=LOOK[a.mood]||0,gy=0;if(a.eyeTo&&!gx){a.b.Head.getWorldQuaternion(q0).multiply(a.hq).invert();v0.copy(a.eyeTo).sub(a.at('Head')).normalize().applyQuaternion(q0);if(v0.z>.15){gx=clamp(v0.x/v0.z*1.5,-1,1);gy=clamp((v0.y/v0.z-.06)*1.3,-.8,.8)}}a.gz[0]+=(gx+a.dart[0]-a.gz[0])*(1-exp(-d*22));a.gz[1]+=(gy+a.dart[1]-a.gz[1])*(1-exp(-d*22));a.gaze.value.set(a.gz[0]*k.W.eyes[4]*.62,-a.gz[1]*k.W.eyes[4]*.4);
-  a.wet=Math.max(0,a.wet-dt/24);a.wetN+=(a.wet-a.wetN)*(1-exp(-d*(a.wet>a.wetN?14:2)));a.wetU.value=ease(clamp(a.wetN*1.6,0,1));
+  a.wet=Math.max(0,a.wet-dt/24);a.wetN+=(a.wet-a.wetN)*(1-exp(-d*(a.wet>a.wetN?14:2)));a.wetU.value=ease(clamp(a.wetN*1.6,0,1))*.4;
   const hp=a.at('Hips',v1);if(a.fresh||a.last&&a.last.distanceTo(hp)>1.6){if(a.fresh>0)a.fresh--;for(const b of a.hair)b.quaternion.identity();a.g.updateMatrixWorld(true);if(!a.init){a.spr.setInitState();a.init=1}a.spr.reset()}(a.last||(a.last=V())).copy(hp);for(let r=d;r>1e-5;r-=1/60)a.spr.update(Math.min(r,1/60));a.after&&a.after(d)}
 // both hands close on a shaft: c a point on it, d its direction, r its thickness. A hand further off than REACH lets go
 const REACH=.30,x_=V(),f_=V(),n_=V(),p_=V(),M4=new T.Matrix4(),Z=V(0,0,1),Y=V(0,1,0),X=V(-1,0,0);

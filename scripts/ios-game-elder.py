@@ -144,16 +144,17 @@ change(games[3], 'HV.cap=wear(king,capGeo(.92,', 'HV.cap=wear(king,capGeo(.70,')
 UP = 'if(h.up)h.o.position.add(V3(0,h.up,0))'
 change(games[3], UP, UP + ';if(h.a==king&&king.k.rm){const o=h.o,R=king.k.rm.uWorn;o.position.add(V3(0,-.046,.020).applyQuaternion(o.quaternion));'
        + press(1, 0, 'R', 'V3(0,.095,0).applyQuaternion(o.quaternion).add(o.position)', 'o.quaternion', '.115') + '}')
-# chapter 5: the village hat, the gold band, and the red cloth behind his armour
+# chapter 5: the village hat and the gold band. His own red scarf
+# is painted on, so the loose one stays away
 g = games[5]
-change(g, "king.at('neck').addScaledVector(b,.06)", "king.at('neck').addScaledVector(b,king.k.W?.13:.06)")
+change(g, 'r.m.visible=!!W.red&&on;if(!W.red||!on)continue;', 'const red=W.red&&on&&!king.k.W;r.m.visible=!!red;if(!red)continue;')
 change(g, 'const HATY=[.17,-.01,.92],BANDY=[.165,-.01,.62];', 'const HATY=[.185,.05,.56],BANDY=[.170,.037,.41];')
 ON = '.add(V3(Math.sin(pet.h)*y[1],0,Math.cos(pet.h)*y[1]))'
 change(g, ON + ';const q=king', ';const q=king')
 change(g, ';o.quaternion.copy(q);o.scale.setScalar(y[2]*(k==',
        ';o.position.add(king.hq?V3(0,0,y[1]).applyQuaternion(q):V3(Math.sin(pet.h)*y[1],0,Math.cos(pet.h)*y[1]));o.quaternion.copy(q);o.scale.setScalar(y[2]*(k==')
-change(g, '*9)):1))}', '*9)):1));if(R8){if(k==\'hat\'){' + press(1, 0, 'R8', 'o.position', 'o.quaternion', '.172') + '}else{'
-       + press(0, 1, 'R8', 'o.position', 'o.quaternion', '.107') + '}}}')
+change(g, '*9)):1))}', '*9)):1));if(R8){if(k==\'hat\'){' + press(1, 0, 'R8', 'o.position', 'o.quaternion', '.172') + '}else{o.scale.x*=.87;'
+       + press(0, 1, 'R8', 'o.position', 'o.quaternion', '.107').replace('V3(.107,', 'V3(.093,') + '}}}')
 # and the red clothes make him the warrior
 change(g, 'HV.worn=dt=>{', "HV.worn=dt=>{if(king.k.next&&king.k.who!=(HV.wear.red?'warrior':'young'))king.k.rm.become(king,king.k.next);"
        'const R8=king.k.rm?.uWorn;R8?.uHold.value.set(0,0);')
