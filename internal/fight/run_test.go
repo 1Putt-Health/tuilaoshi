@@ -332,7 +332,9 @@ func TestLeavingKeepsTheWoundsAndAnswers(t *testing.T) {
 // foe of the same stage keeps its miss: the later answer doesn't grow the
 // interval it had before the stage, read from the stage's old copy (#601).
 func TestAWordMissedAgainstOneFoeStaysMissedForTheNext(t *testing.T) {
-	for try := 0; try < 40; try++ {
+	// The questions are drawn by chance and about one stage in six asks the
+	// missed word again: 40 stages without it happened about once in 750 runs.
+	for try := 0; try < 300; try++ {
 		store := testWiki(t, 6, 0)
 		r, err := Stage(store, "adaptive", seeded())
 		if err != nil {
