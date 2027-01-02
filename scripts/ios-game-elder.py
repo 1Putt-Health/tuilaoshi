@@ -139,22 +139,25 @@ for n in (1, 3):
     if len(found) != 1:
         fail(f'{games[n].name}: no FIT; update this script')
     change(games[n], found[0], FIT)
-# chapter 3: the official's cap
-change(games[3], 'HV.cap=wear(king,capGeo(.92,', 'HV.cap=wear(king,capGeo(.70,')
+# chapter 3: no official's cap for him but a small gold crown, which flies off
+# when he gets angry. The officials of heaven keep their caps
+change(games[3], "HV.cap=wear(king,capGeo(.92,'#3a2a34'))", 'HV.cap=crowned(king)')
+change(games[3], "const hat=mesh(capGeo(.92,'#3a2a34'),P.mPlain,scene,1),", 'const hat=king.k.rm.crown(scene),')
+change(games[3], 'function hatStep(){', 'function crowned(a){const h=wear(a,new T.BufferGeometry());scene.remove(h.o);h.o=a.k.rm.crown(scene);return h}\nfunction hatStep(){')
 UP = 'if(h.up)h.o.position.add(V3(0,h.up,0))'
-change(games[3], UP, UP + ';if(h.a==king&&king.k.rm){const o=h.o,R=king.k.rm.uWorn;o.position.add(V3(0,-.046,.020).applyQuaternion(o.quaternion));'
-       + press(1, 0, 'R', 'V3(0,.095,0).applyQuaternion(o.quaternion).add(o.position)', 'o.quaternion', '.115') + '}')
+change(games[3], UP, UP + ';if(h.a==king&&king.k.rm){const o=h.o,R=king.k.rm.uWorn;o.position.add(V3(0,.088,.003).applyQuaternion(o.quaternion));king.k.rm.sway(o);'
+       + press(1, 0, 'R', 'V3(0,-.100,0).applyQuaternion(o.quaternion).add(o.position)', 'o.quaternion', '.15').replace('V3(.15,.15,.15)', 'V3(.165,.128,.165)') + '}')
 # chapter 5: the village hat and the gold band. His own red scarf
 # is painted on, so the loose one stays away
 g = games[5]
 change(g, 'r.m.visible=!!W.red&&on;if(!W.red||!on)continue;', 'const red=W.red&&on&&!king.k.W;r.m.visible=!!red;if(!red)continue;')
-change(g, 'const HATY=[.17,-.01,.92],BANDY=[.165,-.01,.62];', 'const HATY=[.185,.05,.56],BANDY=[.170,.037,.41];')
+change(g, 'const HATY=[.17,-.01,.92],BANDY=[.165,-.01,.62];', 'const HATY=[.185,.05,.56],BANDY=[.170,.045,.41];')
 ON = '.add(V3(Math.sin(pet.h)*y[1],0,Math.cos(pet.h)*y[1]))'
 change(g, ON + ';const q=king', ';const q=king')
 change(g, ';o.quaternion.copy(q);o.scale.setScalar(y[2]*(k==',
        ';o.position.add(king.hq?V3(0,0,y[1]).applyQuaternion(q):V3(Math.sin(pet.h)*y[1],0,Math.cos(pet.h)*y[1]));o.quaternion.copy(q);o.scale.setScalar(y[2]*(k==')
-change(g, '*9)):1))}', '*9)):1));if(R8){if(k==\'hat\'){' + press(1, 0, 'R8', 'o.position', 'o.quaternion', '.172') + '}else{o.scale.x*=.87;'
-       + press(0, 1, 'R8', 'o.position', 'o.quaternion', '.107').replace('V3(.107,', 'V3(.093,') + '}}}')
+change(g, '*9)):1))}', '*9)):1));if(R8){if(k==\'hat\'){' + press(1, 0, 'R8', 'o.position', 'o.quaternion', '.172') + '}else{o.scale.x*=.87;o.scale.z*=.86;'
+       + press(0, 1, 'R8', 'o.position', 'o.quaternion', '.107').replace('V3(.107,.107,.107)', 'V3(.093,.107,.092)') + '}}}')
 # and the red clothes make him the warrior
 change(g, 'HV.worn=dt=>{', "HV.worn=dt=>{if(king.k.next&&king.k.who!=(HV.wear.red?'warrior':'young'))king.k.rm.become(king,king.k.next);"
        'const R8=king.k.rm?.uWorn;R8?.uHold.value.set(0,0);')
